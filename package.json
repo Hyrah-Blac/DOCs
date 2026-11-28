@@ -1,0 +1,29 @@
+{
+  "name": "doc-helper",
+  "version": "0.2.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --env-file=.env server.js"
+  },
+  "dependencies": {
+    "@clerk/express": "^2.1.99",
+    "@fontsource-variable/figtree": "^5.0.0",
+    "@fontsource-variable/fraunces": "^5.0.0",
+    "docx": "^9.0.0",
+    "exceljs": "^4.4.0",
+    "express": "^4.19.2",
+    "mongoose": "^8.0.0",
+    "multer": "^2.5.0",
+    "pdf-lib": "^1.17.1",
+    "pdfkit": "^0.15.0",
+    "sharp": "^0.35.5"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

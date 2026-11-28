@@ -1,0 +1,33 @@
+# Render Blueprint: creates the web service with these settings. Secret values are entered in the Render dashboard.
+services:
+  - type: web
+    name: doc-helper
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: MAX_BUFFERED_MB
+        value: "150"
+      - key: APP_URL
+        sync: false   # https://<your-service>.onrender.com, the exact address users visit
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false   # optional, defaults to gemini-2.5-flash
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false   # MongoDB Atlas connection string
+      - key: SECURITY_CONTACT
+        sync: false   # optional, publishes /.well-known/security.txt
