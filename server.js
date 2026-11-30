@@ -287,7 +287,19 @@ app.use(express.static(here + "public"));
 // Everything under /api knows who is asking; every route except /api/config requires a signed-in user.
 // With APP_URL set, Clerk only accepts session tokens minted for that origin.
 app.use("/api", clerkMiddleware(APP_ORIGIN ? { authorizedParties: [APP_ORIGIN] } : {}));
-app.use("/api", (req, _res, next) => { req.uid = getAuth(req).userId || null; req.who = req.uid || anonId(req); next(); });
+// Who owns a job: the account for signed-in users, a random cookie for visitors. The network address is NOT used for ownership
+// (behind a proxy it can differ between two requests from the same person); it is only used for the daily free-try counts.
+const cookieOf = (req, name) => { const m = String(req.headers.cookie || "").match(new RegExp("(?:^|;\\s*)" + name + "=([A-Za-z0-9_-]{16,64})")); return m ? m[1] : null; };
+app.use("/api", (req, res, next) => {
+  req.uid = getAuth(req).userId || null; req.ipKey = anonId(req);
+  if (req.uid) req.who = req.uid;
+  else {
+    let c = cookieOf(req, "dh_v");
+    if (!c) { c = crypto.randomBytes(18).toString("base64url"); res.cookie("dh_v", c, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 864e5, path: "/api" }); }
+    req.who = "anon:" + c;
+  }
+  next();
+});
 const needUser = (req, res, next) => (req.uid ? next() : res.status(401).json({ error: "Please sign in to continue." }));
 app.get("/api/config", limit("cfg", { windowMs: 60_000, max: 30 }), (_q, res) => res.json({ publishableKey: process.env.CLERK_PUBLISHABLE_KEY, frontendApi: clerkFrontendApi }));
 // Each limiter name keeps its own counter, so every route that needs its own cap gets its own name
@@ -307,7 +319,7 @@ const perIp = (name, max) => limit(name, { windowMs: 60_000, max, byIp: true });
 const DAILY_JOB_CAP = envInt("DAILY_JOB_CAP", 1000), DAILY_USER_CAP = envInt("DAILY_USER_CAP", 30);
 const ANON_POOL_CAP = envInt("ANON_DAILY_POOL", 300), ANON_IP_CAP = envInt("ANON_DAILY_PER_IP", 3);
 const ANON_LIMIT = { error: "You’ve used today’s free tries. Create a free account to keep going.", needsAccount: true };
-const anonGate = (req, res, next) => (req.uid || dailyLeft(ANON_POOL_CAP, req.who, ANON_IP_CAP, "anon") ? next() : res.status(429).json(ANON_LIMIT)); // before the upload is read
+const anonGate = (req, res, next) => (req.uid || dailyLeft(ANON_POOL_CAP, req.ipKey, ANON_IP_CAP, "anon") ? next() : res.status(429).json(ANON_LIMIT)); // before the upload is read
 const MAX_FILES = 10;
 const files = upload.fields([{ name: "image", maxCount: MAX_FILES }, { name: "doc", maxCount: MAX_FILES }, { name: "sig", maxCount: 1 }]);
 // The AI request carries every file inline, so the total (not just each file) has to stay under the provider's request limit.
@@ -324,7 +336,7 @@ app.post("/api/jobs", limit("jobs", { windowMs: 60_000, max: 5 }), perIp("jobs-i
   if (!t || !f || (!t.optionalPic && !pics.length) || (t.needsNotes && !notes)) return res.status(400).json({ error: "Please fill in everything that’s needed and add up to 10 files (PNG, JPG, WebP or PDF, 8 MB each)." });
   if (heldBytes() + bytesOf(req) > MAX_BUFFERED_BYTES) return res.status(503).json({ error: BUSY });
   const id = crypto.randomUUID();
-  if (req.uid ? !dailyOk(DAILY_JOB_CAP, req.uid, DAILY_USER_CAP) : !dailyOk(ANON_POOL_CAP, req.who, ANON_IP_CAP, "anon"))
+  if (req.uid ? !dailyOk(DAILY_JOB_CAP, req.uid, DAILY_USER_CAP) : !dailyOk(ANON_POOL_CAP, req.ipKey, ANON_IP_CAP, "anon"))
     return res.status(429).json(req.uid ? { error: "We’ve reached today’s limit. Please try again tomorrow." } : ANON_LIMIT);
   // "Add my details" adds the saved business details to the instructions. Only the user's own saved details are used.
   const extra = req.uid && req.body.useProfile === "1" ? await profileNotes(req.uid).catch(() => "") : "";
