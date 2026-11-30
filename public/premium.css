@@ -1,0 +1,357 @@
+/* One type, spacing and radius scale for the whole site. Loaded last so it governs both the homepage and the workspace. */
+:root{
+  --fs-body:14px;
+  --fs-small:12px;
+  --fs-title:clamp(24px,2.6vw,32px);
+  --fs-hero:clamp(40px,4.6vw,60px);
+  --space-section:clamp(56px,6.5vw,88px);
+  --radius-card:18px;
+  --shadow-card:0 20px 50px -30px rgb(36 59 51/.22);
+}
+
+/* Type: compact and consistent */
+body{font-size:var(--fs-body);line-height:1.55}
+.brand{font-size:19px}
+.brand .b-tag{font-size:7px;letter-spacing:.2em}
+.toplink{font-size:12px}
+.lede{font-size:15px;line-height:1.6;max-width:39ch}
+.hint{font-size:12px}
+.fld>span{font-size:11px}
+label.opt b{font-size:13px}
+label.opt small{font-size:10.5px}
+.seg label.opt b{font-size:12px}
+.check b,.meta b{font-size:12px}
+.check small,.meta small{font-size:10.5px}
+.drop-empty b{font-size:14px}
+.drop-empty small{font-size:10.5px}
+textarea,select,input[type=number]{font-size:12px;padding:10px 12px;border-radius:10px}
+.foot-nav a{font-size:11px}
+.foot-bot p{font-size:10px}
+.fb-name{font-size:17px}
+
+/* Headings */
+.hero h1{font-size:var(--fs-hero);line-height:1.01;letter-spacing:-.05em;max-width:11ch}
+.shead h2{font-size:var(--fs-title);line-height:1.08;letter-spacing:-.04em;max-width:16ch}
+.shead p{font-size:15px}
+.ct{font-size:21px;margin-bottom:18px;letter-spacing:-.03em}
+.ct-center{font-size:26px}
+.steps h3{font-size:16px;letter-spacing:-.025em;margin-bottom:6px}
+.steps p{font-size:12px;line-height:1.6}
+.sn{font-size:10px}
+#histBox h3{font-size:16px}
+
+/* Buttons: one height and rhythm everywhere */
+.btn{min-height:42px;padding:0 22px;font-size:12px;font-weight:600;letter-spacing:.01em}
+.btn.sm{min-height:36px;padding:0 17px;font-size:11px}
+.btn.lg{min-height:46px;padding:0 26px;font-size:13px}
+.views .view,.view{font-size:12px;padding:9px 16px}
+
+/* Spacing and alignment */
+.hero{padding:132px 0 88px}
+.hero-in{min-height:460px;align-items:center;gap:clamp(40px,5vw,80px)}
+.lede{margin-top:18px}
+.cta-row{margin-top:28px}
+.quick{min-height:400px;max-width:560px}
+.qpill{font-size:12.5px;padding:10px 20px}
+.sect{padding:var(--space-section) 0}
+.shead{margin-bottom:36px}
+.steps{gap:32px}
+.start{padding:36px 0 72px}
+.card{padding:30px 0}
+#tasks .group{font-size:9px;margin:26px 0 10px}
+#tasks label.opt{padding:11px 13px;border-radius:12px}
+.workspace-intro{margin-bottom:22px;padding-bottom:15px}
+.workspace-intro p:last-child{font-size:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;font-size:9px;white-space:nowrap;line-height:1;letter-spacing:0}
+.foot-in{padding:40px 30px 32px}
+
+/* Recipe name field matches the other inputs */
+.recipe-save input{width:100%;max-width:320px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:12px}
+.recipe-save input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* Surfaces */
+#app,.auth-card{border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+#app{padding:clamp(22px,3.4vw,40px)}
+.auth-main{padding:clamp(30px,4vw,50px)}
+.done{border-radius:var(--radius-card);padding:36px 22px}
+
+/* File type choices: slim, quiet cards with tiny colour-coded file icons */
+#imgForm .fmt-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:400px;margin:0}
+#imgForm .fmt-seg label.opt{position:relative;display:flex;flex-direction:row;align-items:center;gap:9px;min-width:0;margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);text-align:left;cursor:pointer;transform:none;box-shadow:none;transition:border-color .18s,background-color .18s,box-shadow .18s}
+#imgForm .fmt-seg label.opt:hover{border-color:var(--line-strong);background:var(--paper);transform:none;box-shadow:none}
+#imgForm .fmt-seg label.opt:has(input:checked){border-color:var(--ink);background:rgb(var(--ink-rgb)/.035);color:var(--ink);box-shadow:0 0 0 3px rgb(var(--ink-rgb)/.07)}
+#imgForm .fmt-seg label.opt:has(input:checked)::after{content:"";position:absolute;top:7px;right:7px;width:12px;height:12px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/8px no-repeat}
+#imgForm .fmt-seg label.opt > span{display:flex;flex-direction:column;gap:1px;min-width:0}
+#imgForm .fmt-seg label.opt b{display:block;font-size:12px;font-weight:560;letter-spacing:-.005em;line-height:1.2;white-space:nowrap}
+#imgForm .fmt-seg label.opt small{margin:0;font-size:9px;line-height:1.2;letter-spacing:.11em;color:var(--muted);opacity:1}
+.fmt-ic{display:block;flex:none;width:19px;height:23px;--c:#1F6FBF}
+.fmt-ic.p{--c:#E23744}.fmt-ic.x{--c:#1E9E5A}
+.fmt-ic svg{width:100%;height:100%;overflow:visible}
+.fmt-ic .pg{fill:#fff;stroke:#2A3430;stroke-width:2.6;stroke-linejoin:round}
+.fmt-ic .fold{fill:#fff;stroke:#2A3430;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.fmt-ic .bd{fill:var(--c)}
+.fmt-ic .lb{fill:#fff;font:800 9.5px var(--sans);letter-spacing:.02em}
+.fmt-ic .gw{fill:var(--c);font:800 19px var(--sans)}
+.fmt-ic .gl,.fmt-ic .gl rect{fill:var(--c)}
+@media (max-width:720px){
+  #imgForm .fmt-seg{max-width:none;gap:6px}
+  #imgForm .fmt-seg label.opt{padding:9px 9px;gap:7px}
+  #imgForm .fmt-seg label.opt:has(input:checked)::after{top:5px;right:5px}
+}
+
+/* Account avatar: a fixed, centred circle in the header */
+#acct{display:flex;align-items:center}
+#acct .avatar{box-sizing:border-box;flex:none;width:40px;height:40px;min-width:40px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;border:0;border-radius:50%;background:var(--ink);color:var(--paper);font:600 14px/1 var(--sans);letter-spacing:0;text-align:center;box-shadow:0 6px 16px -8px rgb(36 59 51/.5);-webkit-appearance:none;appearance:none}
+#acct .avatar:hover{opacity:.9}
+#acct .avatar:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.acct-menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+
+/* WhatsApp button: fixed bottom-right, respects the phone's safe area */
+/* WhatsApp: a round icon button, fixed bottom-right */
+.wa{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:60;display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;padding:0;border:1px solid var(--ink);border-radius:50%;background:var(--ink);color:var(--paper);box-shadow:0 12px 28px -14px rgb(36 59 51/.5);transition:background-color .2s,color .2s,transform .2s}
+.wa:hover{background:transparent;color:var(--ink);transform:translateY(-2px)}
+.wa:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.wa[hidden]{display:none}
+.wa-ic{width:24px;height:24px;display:block}
+.wa-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Tablets */
+@media (max-width:920px){
+  .hero{padding:116px 0 72px}
+  .hero-in{min-height:0}
+  .quick{min-height:360px}
+  .shead h2{font-size:clamp(24px,4.6vw,30px)}
+  .steps{grid-template-columns:1fr 1fr;gap:26px}
+}
+
+/* Phones */
+@media (max-width:720px){
+  .hero{padding:104px 0 56px}
+  .hero h1{font-size:clamp(36px,9.5vw,46px);max-width:12ch}
+  .lede{font-size:14px;margin-top:14px}
+  .cta-row{margin-top:22px}
+  .cta-row .btn{flex:1 1 100%}
+  .quick{min-height:0;max-width:none;gap:10px}
+  .qpill{font-size:12.5px;padding:11px 18px;max-width:none;justify-content:center;text-align:center}
+  .sect{padding:48px 0}
+  .shead{margin-bottom:26px}
+  .shead h2{font-size:24px}
+  .steps{grid-template-columns:1fr;gap:24px}
+  .start{padding:26px 0 48px}
+  .card{padding:22px 0}
+  .ct{font-size:18px;margin-bottom:14px}
+  .grid{grid-template-columns:1fr}
+  label.opt b{font-size:13px}
+  #app{padding:20px 16px;border-radius:16px}
+  .auth-main{padding:26px 20px}
+  .btn{min-height:44px;padding:0 20px}
+  .foot-in{padding:30px 20px 24px}
+}
+/* =====================================================================================
+   TYPE SCALE: the single source of truth for font sizes across the whole site.
+   Everything below overrides the older per-file sizes, so change a size here only.
+
+   Sans (Figtree):  10.5 micro labels · 11.5 captions & hints · 12.5 buttons & UI · 13.5 body & inputs · 15 lede
+   Serif (Fraunces): 54 hero · 30 section title · 24 card display · 22 result · 20 card title · 18 logo · 16 small heading
+   ===================================================================================== */
+:root{
+  --t-micro:10.5px; --t-cap:11.5px; --t-ui:12.5px; --t-sm:13.5px; --t-lede:15px;
+  --t-h3:16px; --t-ct:20px; --t-done:22px; --t-card:24px; --t-art:24px; --t-h2:30px;
+  --fs-hero:clamp(38px,4.2vw,54px);
+}
+@media (max-width:920px){ :root{ --t-h2:26px } }
+@media (max-width:720px){ :root{ --t-lede:14px; --t-h2:24px; --t-card:22px; --t-art:20px; --t-done:20px; --t-ct:19px } }
+
+/* Micro: small caps labels, badges, file-type tags */
+.eyebrow,.spec,label.opt small.spec,#tasks .group,.sn,.num,.flist .idx{font-size:var(--t-micro)}
+
+/* Captions: hints, helper text, descriptions, footer */
+.hint,.workspace-intro p:last-child,label.opt small,.meta small,.check small,.drop-empty small,.multi.has .drop-empty small,
+.fmt-seg label.opt small,.fnote,.fctl .del,.fld>span,.foot-nav a,.foot-bot p,.art-note,#hist{font-size:var(--t-cap)}
+
+/* UI: buttons, tabs, links, labels */
+.btn,.views .view,.view,.toplink,.qpill,.auth-tabs button,.check b,.meta b,.seg label.opt b,.fmt-seg label.opt b,
+#prev p,.linkbtn,button.linkbtn,.working p,.err,.hint.err{font-size:var(--t-ui)}
+.btn.sm{font-size:var(--t-cap)}
+.btn.lg{font-size:var(--t-sm)}
+
+/* Body: option titles, inputs, results, step text */
+label.opt b,.drop-empty b,.multi.has .drop-empty b,.done p:not(.spec),textarea,select,input[type=number],.steps p{font-size:var(--t-sm)}
+
+/* Lede: intro paragraphs */
+.lede,.shead p{font-size:var(--t-lede)}
+
+/* Serif headings */
+.shead h2{font-size:var(--t-h2)}
+.ct-center{font-size:var(--t-card)}
+.art-title{font-size:var(--t-art)}
+.done h3{font-size:var(--t-done)}
+.ct{font-size:var(--t-ct)}
+#histBox h3,.steps h3,.fb-name{font-size:var(--t-h3)}
+
+/* Logo: the tagline was 7px, which is unreadable; 8.5px keeps the lockup refined but legible */
+.brand{font-size:18px}
+.nav.scrolled .brand{font-size:17px}
+.brand .b-tag{font-size:8.5px;width:0;overflow:visible;white-space:nowrap} /* width:0 stops the tagline stretching the gap between "Doc" and "Helper" */
+
+/* Phones: 16px inputs stop iOS Safari from zooming in when a field is tapped */
+@media (max-width:720px){
+  textarea,select,input,input[type=number]{font-size:16px}
+}
+
+/* Phones: slightly smaller hero headline to match the lighter scale */
+@media (max-width:720px){ .hero h1{font-size:clamp(33px,8.8vw,41px)} }
+
+/* =====================================================================================
+   HERO PHOTO: the woman at her desk becomes the hero backdrop.
+   The photo is only 760px wide, so it is shown at about its natural size as a soft-edged
+   vignette (never stretched to cover). Three things make it blend:
+   1. brightness + multiply: the white wall turns into the page's own cream, so there is no box
+   2. a feathered mask on all four sides: the photo dissolves instead of ending
+   3. pills sit on the empty wall around her, never over her face
+   ===================================================================================== */
+.hero{--sw:clamp(560px,61vw,940px);--sr:max(-1.2vw,calc((100% - 1560px)/2 - 1.2vw))}
+/* Paper waves: anchored to the bottom-left corner so the strands sweep up and across toward the woman.
+   A radial mask falls off from that corner, and a vertical mask removes the tan "sky" completely. */
+.hero::before{
+  display:block;content:"";position:absolute;z-index:-1;pointer-events:none;
+  top:auto;right:auto;left:0;bottom:0;width:min(66%,1000px);height:100%;
+  background:url(/gallery/paper-waves.webp) left bottom/auto 112% no-repeat;
+  border-radius:0;opacity:.88;filter:saturate(.88);
+  -webkit-mask-image:radial-gradient(ellipse 86% 106% at 0% 100%,#000 14%,rgb(0 0 0/.82) 30%,rgb(0 0 0/.58) 46%,rgb(0 0 0/.34) 62%,rgb(0 0 0/.15) 78%,rgb(0 0 0/.04) 90%,transparent 100%),linear-gradient(180deg,transparent 30%,#000 62%,#000 82%,transparent 100%);
+  mask-image:radial-gradient(ellipse 86% 106% at 0% 100%,#000 14%,rgb(0 0 0/.82) 30%,rgb(0 0 0/.58) 46%,rgb(0 0 0/.34) 62%,rgb(0 0 0/.15) 78%,rgb(0 0 0/.04) 90%,transparent 100%),linear-gradient(180deg,transparent 30%,#000 62%,#000 82%,transparent 100%);
+  -webkit-mask-composite:source-in;mask-composite:intersect;
+}
+.quick-blob{display:none}
+
+.quick{
+  position:absolute;z-index:auto;
+  right:var(--sr);width:var(--sw);aspect-ratio:760/424;
+  top:calc(50% - var(--sw)*.279 + 14px);
+  min-height:0;max-width:none;justify-self:auto;
+}
+.quick::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url(/gallery/hero.webp) center/100% 100% no-repeat;
+  filter:url(#hero-hk) saturate(.94); /* tone curve lifts the grey wall to white so multiply turns it into the page cream */
+  mix-blend-mode:multiply;
+  -webkit-mask-image:
+    linear-gradient(90deg,transparent 0%,transparent 4%,rgb(0 0 0/.4) 17%,#000 36%,#000 88%,transparent 100%),
+    linear-gradient(180deg,transparent 0%,#000 15%,#000 58%,rgb(0 0 0/.55) 80%,transparent 100%);
+  mask-image:
+    linear-gradient(90deg,transparent 0%,transparent 4%,rgb(0 0 0/.4) 17%,#000 36%,#000 88%,transparent 100%),
+    linear-gradient(180deg,transparent 0%,#000 15%,#000 58%,rgb(0 0 0/.55) 80%,transparent 100%);
+  -webkit-mask-composite:source-in;mask-composite:intersect;
+}
+/* pills in a zigzag on the wall: left column of her head, then right of it */
+.q1{top:9%;left:3%}  .q2{top:29%;left:1%}  .q3{top:21%;left:67%}  .q4{top:41%;left:66%}
+
+/* Laptops: slightly smaller pills and tighter positions so none touch her head or the screen edge */
+@media (min-width:921px) and (max-width:1280px){
+  .qpill{font-size:12px;padding:8px 15px}
+  .q1{left:2%;top:8%}  .q2{left:0;top:28%}  .q3{left:63%;top:14%}  .q4{left:62%;top:29%}
+}
+
+/* Tablets: the photo drops under the copy, full width and sharp at ~1:1 */
+@media (max-width:920px){
+  .hero-in{grid-template-columns:1fr;gap:6px}
+  .hero-copy{max-width:520px}
+  .quick{position:relative;right:auto;top:auto;width:min(calc(100% + 60px),780px);justify-self:center;margin:0}
+  .qpill{white-space:nowrap;max-width:none;font-size:12px;padding:8px 15px}
+  .q1{left:4%}.q2{left:3%}.q3{left:65%}.q4{left:64%}
+  .hero{padding-bottom:36px}
+}
+
+/* Phones: photo band, then the pills stacked and overlapping its feathered bottom */
+@media (max-width:720px){
+  .quick{aspect-ratio:auto;width:calc(100% + 36px);margin:10px 0 0;padding:calc(100vw*.5579 - 40px) 18px 0;display:flex;flex-direction:column;gap:10px}
+  .quick::before{inset:0 0 auto 0;height:auto;aspect-ratio:760/424;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,transparent 6%,#000 30%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 26%,#000 52%,transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0%,transparent 6%,#000 30%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 26%,#000 52%,transparent 100%)}
+  .qpill{position:static;max-width:none;justify-content:center;text-align:center;font-size:var(--t-ui);padding:11px 18px}
+}
+/* ---------- Preview before download ---------- */
+dialog.pv{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:18px;background:#EEF2F0;color:#1F2933;box-shadow:0 30px 80px -20px rgb(15 40 35/.45);overflow:hidden}
+dialog.pv[open]{display:flex;flex-direction:column}
+dialog.pv::backdrop{background:rgb(20 32 28/.55)}
+.pv-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#fff;border-bottom:1px solid #D5DBE0}
+.pv-lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pv-lbl strong{font-size:14px}.pv-lbl span{font-size:12px;color:#6B7780}
+.pv-act{display:flex;gap:8px}
+.pv-paper{box-sizing:border-box;margin:16px 12px;align-self:center;padding:clamp(20px,5vw,52px);width:calc(100% - 24px);max-width:720px;background:#fff;border-radius:6px;box-shadow:0 8px 30px -14px rgb(15 40 35/.3);overflow:auto;flex:1 1 auto;min-height:0;line-height:1.55;font-size:14px;text-align:left}
+.pv-paper h1{margin:0 0 22px;padding-bottom:12px;border-bottom:3px solid #0F766E;color:#0F766E;font-size:clamp(22px,3.4vw,30px);line-height:1.2}
+.pv-paper h2{margin:26px 0 8px;color:#0F766E;font-size:17px}
+.pv-paper p{margin:0 0 12px}
+.pv-paper ul{margin:0 0 14px;padding-left:20px}.pv-paper li{margin-bottom:5px}.pv-paper li::marker{color:#0F766E}
+.pv-tw{margin:6px 0 16px;overflow-x:auto}
+.pv-paper table{width:100%;border-collapse:collapse;font-size:13px}
+.pv-paper th{background:#0F766E;color:#fff;text-align:left;font-weight:700}
+.pv-paper th,.pv-paper td{padding:8px 10px;border-bottom:1px solid #D5DBE0}
+.pv-paper tr:nth-child(even) td{background:#EEF6F5}
+
+/* ---------- "Welcome back" message after a restore ---------- */
+#out > p.note{margin:14px 0 0;padding:12px 16px;border:1px solid #BFDCD8;border-radius:12px;background:#EEF6F5;color:#0F5E57;font-size:13.5px;line-height:1.5}
+
+/* ---------- Workspace: premium minimal (steps, uploads, notes, generate, result) ---------- */
+main .card{padding:22px 0;border-top:1px solid rgb(var(--ink-rgb)/.08)}
+main .ct{gap:10px;margin-bottom:14px;font-size:17px;font-weight:500;letter-spacing:-.02em;line-height:1.2}
+main .num{width:auto;height:auto;place-items:baseline;background:none;border-radius:0;color:var(--muted);font:600 10px/1 var(--sans);letter-spacing:.14em;font-variant-numeric:tabular-nums}
+main .num::before{content:"0"}
+
+main .drop{border:1px dashed rgb(var(--ink-rgb)/.2);border-radius:12px;background:transparent}
+main .drop:hover,main .drop.over{background:rgb(var(--ink-rgb)/.03);border-color:rgb(var(--ink-rgb)/.5)}
+main .drop.has{border-style:solid;border-color:rgb(var(--ink-rgb)/.12)}
+main .drop-empty{gap:3px;padding:24px 16px}
+main .drop-empty svg{width:20px;height:20px;margin-bottom:5px;stroke-width:1.4;opacity:.75}
+main .drop-empty b{font-size:13px;font-weight:560;letter-spacing:-.01em}
+main .drop-empty small{font-size:11px;line-height:1.5}
+main .multi.has .drop-empty{padding:12px 16px}
+main .multi.has .drop-empty b{font-size:12.5px}
+main .multi.has .drop-empty small{font-size:10.5px}
+main .drop-full{gap:12px;padding:10px 12px}
+
+main .flist{margin-top:8px}
+main .flist li{gap:11px;padding:8px 0;border-top:1px solid rgb(var(--ink-rgb)/.07)}
+main .flist li:last-child{border-bottom:1px solid rgb(var(--ink-rgb)/.07)}
+main .thumb{width:34px;height:34px;border-radius:7px;border-color:rgb(var(--ink-rgb)/.1)}
+main .flist .thumb{width:34px;height:34px}
+main .thumb.pdf{padding:8px}
+main .flist .idx{width:16px;font-size:9.5px;letter-spacing:.1em}
+main .flist .meta b,main .drop-full .fname{font-size:12.5px;font-weight:540}
+main .flist .meta small,main .drop-full .fsize{font-size:11px}
+main .fctl{gap:3px}
+main .fctl button{min-width:28px;height:28px;padding:0 7px;border-color:rgb(var(--ink-rgb)/.12);border-radius:7px;font-size:12px}
+main .fctl .del{padding:0 9px;font-size:11px}
+main .fnote{margin-top:8px;font-size:10.5px}
+
+main textarea,main select,main input[type=number]{padding:10px 13px;border-color:rgb(var(--ink-rgb)/.14);border-radius:10px;font-size:13px;line-height:1.5}
+main textarea{min-height:76px}
+main textarea:focus,main select:focus,main input[type=number]:focus{border-color:rgb(var(--ink-rgb)/.7);box-shadow:0 0 0 3px rgb(var(--ink-rgb)/.06)}
+main .fld span{font-size:11px;letter-spacing:.01em}
+main .check b{font-size:12.5px}
+main .check small{font-size:11px;line-height:1.5}
+
+main .actions{margin-top:2px}
+main .btn.lg{min-height:42px;padding:0 24px;font-size:13px;letter-spacing:.01em}
+main .done .btn,main .acts .btn{min-height:36px;padding:0 16px;font-size:12px}
+
+main .working{gap:10px;padding:13px 16px;border-radius:12px;border-color:rgb(var(--ink-rgb)/.1);background:transparent}
+main .working p{font-size:12.5px;font-weight:500}
+main .spin{width:15px;height:15px}
+
+main .done{padding:26px 20px 24px;border-color:rgb(var(--ink-rgb)/.1);border-radius:14px}
+main .done .badge{width:32px;height:32px}
+main .done .badge svg{width:15px;height:15px;stroke-width:2}
+main .done .spec{margin-top:12px;font-size:9.5px;letter-spacing:.2em}
+main .done h3{margin-top:5px;font-size:clamp(20px,2.4vw,24px);font-weight:500;letter-spacing:-.03em}
+main .done p:not(.spec){margin-top:6px;font-size:12.5px;line-height:1.55}
+main .done .acts{gap:8px;margin-top:18px}
+main #out{margin-top:18px}
+@media (max-width:720px){
+  main .card{padding:18px 0}
+  main .ct{font-size:16px;margin-bottom:12px}
+  main .done{padding:22px 16px}
+}
+main .done .btn:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;box-shadow:none}

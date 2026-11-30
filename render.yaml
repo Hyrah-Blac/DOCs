@@ -3,7 +3,7 @@ services:
   - type: web
     name: doc-helper
     runtime: node
-    plan: free
+    plan: free   # kept awake by an UptimeRobot check every 5 minutes
     region: oregon
     buildCommand: npm ci
     startCommand: npm start
@@ -23,6 +23,18 @@ services:
         sync: false
       - key: GEMINI_MODEL
         sync: false   # optional, defaults to gemini-2.5-flash
+      - key: GEMINI_FALLBACK_MODEL
+        sync: false   # optional: tried automatically if the main model is retired or keeps failing
+      - key: DAILY_JOB_CAP
+        value: "1000" # AI requests per day for all signed-in users; match this to your AI plan's quota
+      - key: DAILY_USER_CAP
+        value: "30"   # per signed-in user per day
+      - key: ANON_DAILY_POOL
+        value: "300"  # free tries per day (no sign-in) for everyone together
+      - key: ANON_DAILY_PER_IP
+        value: "3"    # free tries per day from one network address
+      - key: IP_SALT
+        generateValue: true
       - key: CLERK_PUBLISHABLE_KEY
         sync: false
       - key: CLERK_SECRET_KEY

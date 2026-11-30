@@ -85,15 +85,24 @@ export const limit = (name, { windowMs, max, byIp = false }) => (req, res, next)
   next();
 };
 
-// Shared daily budget for AI calls, so the free-tier quota can’t be drained by one visitor.
-let day = "", used = 0; const perUser = new Map();
-export function dailyOk(max, uid, userMax = 30) {
-  const d = new Date().toISOString().slice(0, 10);
-  if (d !== day) { day = d; used = 0; perUser.clear(); }
-  const n = perUser.get(uid) || 0;
-  if (used >= max || n >= userMax) return false;
-  used++; perUser.set(uid, n + 1); return true;
+// Daily budgets for AI calls, one pool per audience ("main" for accounts, "anon" for free tries),
+// so a burst of anonymous visitors can never use up the allowance of signed-in users.
+const pools = new Map();
+const today = () => new Date().toISOString().slice(0, 10);
+export function dailyOk(max, uid, userMax = 30, pool = "main") {
+  let p = pools.get(pool);
+  if (!p || p.day !== today()) { p = { day: today(), used: 0, per: new Map() }; pools.set(pool, p); }
+  const n = p.per.get(uid) || 0;
+  if (p.used >= max || n >= userMax) return false;
+  p.used++; p.per.set(uid, n + 1); return true;
 }
+// Same check without spending anything, used to turn visitors away before their upload is read.
+export function dailyLeft(max, uid, userMax = 30, pool = "main") {
+  const p = pools.get(pool);
+  return !p || p.day !== today() || (p.used < max && (p.per.get(uid) || 0) < userMax);
+}
+// Stable, anonymous owner id for visitors who are not signed in (salted hash of the network address).
+export const anonId = req => "anon:" + crypto.createHmac("sha256", SALT).update(clientIp(req)).digest("hex").slice(0, 24);
 
 // Trust the file’s real bytes, not the type the browser claims.
 export function sniff(b) {
@@ -123,6 +132,7 @@ export const audit = (req, action, meta) =>
 export function errorHandler(err, req, res, _next) {
   const code = String(err?.code || ""), upload = code.startsWith("LIMIT_");
   if (!upload) log("error", "unhandled", { requestId: req.id, error: String(err?.message || err) });
+  if (err?.type === "entity.parse.failed" || err?.type === "entity.too.large") return res.status(400).json({ error: "That request couldn’t be read." });
   const msg = code === "LIMIT_UNEXPECTED_FILE" ? "Too many files. Use up to 10 at a time."
     : code === "LIMIT_FILE_SIZE" ? "One of those files is over 8 MB. Use files under 8 MB each."
     : upload ? "Those files couldn’t be accepted. Use up to 10 files under 8 MB each." : "An unexpected error occurred";

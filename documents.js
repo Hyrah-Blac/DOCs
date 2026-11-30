@@ -1,0 +1,145 @@
+// Document builders (Word + PDF) with three designed themes.
+// Fonts: Figtree and Fraunces (SIL Open Font License) are embedded in PDFs. Word files use Calibri/Cambria,
+// which every Word install has, so nothing depends on fonts being embedded.
+import PDFDocument from "pdfkit";
+import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, LevelFormat, AlignmentType,
+  Footer, PageNumber, BorderStyle, ShadingType, HeadingLevel, TableLayoutType } from "docx";
+import { fileURLToPath } from "node:url";
+
+const fontFile = (pkg, name) => fileURLToPath(new URL(`./node_modules/@fontsource/${pkg}/files/${pkg}-latin-${name}.woff`, import.meta.url));
+const FONTS = {
+  Sans: fontFile("figtree", "400-normal"), SansB: fontFile("figtree", "700-normal"), SansI: fontFile("figtree", "400-italic"),
+  Serif: fontFile("fraunces", "400-normal"), SerifB: fontFile("fraunces", "600-normal"),
+};
+
+// accent = main colour, ink = text, soft = table stripe / tint, muted = footer and captions.
+export const THEMES = {
+  modern:    { accent: "0F766E", ink: "1F2933", soft: "EEF6F5", muted: "6B7780", head: "Sans",  headB: "SansB",  wordHead: "Calibri", wordBody: "Calibri" },
+  classic:   { accent: "7A3E2B", ink: "2B2622", soft: "F7F1EC", muted: "8A7F77", head: "Serif", headB: "SerifB", wordHead: "Cambria", wordBody: "Calibri" },
+  executive: { accent: "1E3A5F", ink: "1B2430", soft: "EDF1F6", muted: "5F6B7A", head: "Sans",  headB: "SansB",  wordHead: "Calibri", wordBody: "Calibri" },
+};
+// The green Modern theme is used for every document. Classic and Executive stay defined above if you want them back.
+export const themeFor = () => "modern";
+
+const blocks = d => (Array.isArray(d.blocks) ? d.blocks : []);
+const str = v => String(v ?? "");
+
+// ---------------- Word ----------------
+const W = 9638; // A4 content width in DXA with 2 cm margins
+export async function toDocx(d, themeName = "modern") {
+  const t = THEMES[themeName] || THEMES.modern;
+  const run = (text, o = {}) => new TextRun({ text: str(text), ...o });
+  const kids = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [run(d.title || "Document")] }),
+  ];
+  for (const b of blocks(d)) {
+    if (b.type === "heading") kids.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [run(b.text)] }));
+    else if (b.type === "bullets") for (const i of b.items || []) kids.push(new Paragraph({ numbering: { reference: "bul", level: 0 }, spacing: { after: 60 }, children: [run(i)] }));
+    else if (b.type === "table" && b.rows?.length) {
+      const n = Math.max(...b.rows.map(r => r.length)), w = Math.floor(W / n);
+      const edge = { style: BorderStyle.SINGLE, size: 4, color: "D5DBE0" };
+      kids.push(new Table({
+        width: { size: w * n, type: WidthType.DXA }, columnWidths: Array(n).fill(w), layout: TableLayoutType.FIXED,
+        borders: { top: edge, bottom: edge, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: edge, insideVertical: { style: BorderStyle.NONE } },
+        rows: b.rows.map((r, ri) => new TableRow({
+          tableHeader: ri === 0, cantSplit: true,
+          children: Array.from({ length: n }, (_, i) => new TableCell({
+            width: { size: w, type: WidthType.DXA },
+            margins: { top: 90, bottom: 90, left: 120, right: 120 },
+            shading: ri === 0 ? { type: ShadingType.CLEAR, fill: t.accent, color: "auto" } : ri % 2 === 0 ? { type: ShadingType.CLEAR, fill: t.soft, color: "auto" } : undefined,
+            children: [new Paragraph({ children: [run(r[i] ?? "", ri === 0 ? { bold: true, color: "FFFFFF" } : {})] })],
+          })),
+        })),
+      }));
+      kids.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
+    } else kids.push(new Paragraph({ spacing: { after: 160, line: 300 }, children: [run(b.text)] }));
+  }
+  return Packer.toBuffer(new Document({
+    title: str(d.title || "Document"),
+    styles: {
+      default: { document: { run: { font: t.wordBody, size: 22, color: t.ink } } },
+      paragraphStyles: [
+        { id: "Title", name: "Title", basedOn: "Normal", run: { font: t.wordHead, size: 52, bold: true, color: t.accent },
+          paragraph: { spacing: { before: 0, after: 320 }, keepNext: true, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: t.accent, space: 8 } } } },
+        { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: t.wordHead, size: 30, bold: true, color: t.accent },
+          paragraph: { spacing: { before: 360, after: 120 }, keepNext: true, outlineLevel: 0 } },
+      ],
+    },
+    numbering: { config: [{ reference: "bul", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT, style: { run: { color: t.accent }, paragraph: { indent: { left: 540, hanging: 270 } } } }] }] },
+    sections: [{
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
+        new TextRun({ children: ["Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES], size: 18, color: t.muted }) ] })] }) },
+      children: kids,
+    }],
+  }));
+}
+
+// ---------------- PDF ----------------
+export function toPdf(d, themeName = "modern") {
+  const t = THEMES[themeName] || THEMES.modern, hex = c => "#" + c;
+  return new Promise((resolve, reject) => {
+    const M = 56, pdf = new PDFDocument({ size: "A4", margins: { top: 64, bottom: 64, left: M, right: M }, bufferPages: true, info: { Title: str(d.title || "Document") } });
+    const chunks = []; pdf.on("data", c => chunks.push(c)); pdf.on("end", () => resolve(Buffer.concat(chunks))); pdf.on("error", reject);
+    for (const [k, v] of Object.entries(FONTS)) pdf.registerFont(k, v);
+    const CW = pdf.page.width - 2 * M, bottom = () => pdf.page.height - 64;
+
+    pdf.rect(0, 0, pdf.page.width, 10).fill(hex(t.accent));
+    pdf.y = 56;
+    pdf.font(t.headB).fontSize(26).fillColor(hex(t.accent)).text(str(d.title || "Document"), M, pdf.y, { width: CW, lineGap: 2 });
+    pdf.moveDown(0.5);
+    pdf.moveTo(M, pdf.y).lineTo(M + 56, pdf.y).lineWidth(3).stroke(hex(t.accent));
+    pdf.moveDown(1);
+
+    for (const b of blocks(d)) {
+      if (b.type === "heading") {
+        if (pdf.y + 60 > bottom()) pdf.addPage();
+        pdf.moveDown(0.6).font(t.headB).fontSize(15).fillColor(hex(t.accent)).text(str(b.text), M, pdf.y, { width: CW }).moveDown(0.3);
+      } else if (b.type === "bullets") {
+        pdf.font("Sans").fontSize(10.5).fillColor(hex(t.ink));
+        for (const i of b.items || []) {
+          const y = pdf.y, h = pdf.heightOfString(str(i), { width: CW - 16, lineGap: 3 });
+          if (y + h > bottom()) pdf.addPage();
+          const y2 = pdf.y;
+          pdf.circle(M + 4, y2 + 6, 2).fill(hex(t.accent));
+          pdf.fillColor(hex(t.ink)).text(str(i), M + 16, y2, { width: CW - 16, lineGap: 3 });
+          pdf.moveDown(0.3);
+        }
+        pdf.moveDown(0.3);
+      } else if (b.type === "table" && b.rows?.length) {
+        const n = Math.max(...b.rows.map(r => r.length)), w = CW / n;
+        const drawRow = (r, ri) => {
+          const cells = Array.from({ length: n }, (_, i) => str(r[i] ?? ""));
+          pdf.font(ri === 0 ? "SansB" : "Sans").fontSize(9.5);
+          const h = Math.max(...cells.map(c => pdf.heightOfString(c, { width: w - 16 }))) + 14;
+          return { cells, h, ri };
+        };
+        const place = ({ cells, h, ri }) => {
+          const y = pdf.y;
+          if (ri === 0) pdf.rect(M, y, CW, h).fill(hex(t.accent));
+          else if (ri % 2 === 0) pdf.rect(M, y, CW, h).fill(hex(t.soft));
+          if (ri > 0) pdf.moveTo(M, y + h).lineTo(M + CW, y + h).lineWidth(0.5).stroke("#D5DBE0");
+          cells.forEach((c, i) => pdf.fillColor(ri === 0 ? "#FFFFFF" : hex(t.ink)).font(ri === 0 ? "SansB" : "Sans").fontSize(9.5).text(c, M + i * w + 8, y + 7, { width: w - 16 }));
+          pdf.x = M; pdf.y = y + h;
+        };
+        const head = drawRow(b.rows[0], 0);
+        b.rows.forEach((r, ri) => {
+          const row = drawRow(r, ri);
+          if (pdf.y + row.h > bottom()) { pdf.addPage(); pdf.y = 64; if (ri > 0) place(head); }
+          place(row);
+        });
+        pdf.moveDown(1);
+      } else {
+        pdf.font("Sans").fontSize(10.5).fillColor(hex(t.ink)).text(str(b.text), M, pdf.y, { width: CW, lineGap: 4 }).moveDown(0.7);
+      }
+    }
+    // Page numbers once the page count is known.
+    const range = pdf.bufferedPageRange();
+    for (let i = 0; i < range.count; i++) {
+      pdf.switchToPage(range.start + i);
+      pdf.page.margins.bottom = 0; // lets the footer sit in the margin without creating a new page
+      pdf.font("Sans").fontSize(8.5).fillColor(hex(t.muted)).text(`Page ${i + 1} of ${range.count}`, M, pdf.page.height - 40, { width: CW, align: "right", lineBreak: false });
+    }
+    pdf.end();
+  });
+}

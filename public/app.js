@@ -9,7 +9,9 @@ $("#yr").textContent = new Date().getFullYear();
 const navBar = $("#nav");
 const onScroll = () => navBar.classList.toggle("scrolled", window.scrollY > 24);
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
-const state = { task: null, files: [], docs: [], sig: null, cleaning: false, busy: false };
+const state = { restored: false, restoring: false, uploading: false, task: null, files: [], docs: [], sig: null, sigCleaned: false, cleaning: false, busy: false, pendingGenerate: false };
+let signedIn = false; // set from Clerk once it loads
+let signingOut = false; // true while Sign out runs, so the auth listener doesn’t reload mid-way
 
 // ---------- icons (static strings written here, never user input) ----------
 const ICONS = {
@@ -157,17 +159,20 @@ function setupMulti(root, input, { types, totalMax, onChange }) {
       const li = document.createElement("li"), pdf = it.file.type === "application/pdf";
       const idx = document.createElement("span"); idx.className = "idx"; idx.textContent = String(i + 1);
       const img = document.createElement("img"); img.alt = ""; img.className = "thumb" + (pdf ? " pdf" : ""); img.src = pdf ? pdfThumb() : it.url;
+      img.style.transform = "rotate(" + (it.rot || 0) + "deg)";
       const meta = document.createElement("span"); meta.className = "meta";
       const b = document.createElement("b"); b.className = "fname"; b.textContent = it.file.name;
       const sm = document.createElement("small"); sm.className = "fsize"; sm.textContent = prettySize(it.file.size); meta.append(b, sm);
       const ctl = document.createElement("span"); ctl.className = "fctl";
       if (items.length > 1) ctl.append(btn("↑", "Move " + it.file.name + " earlier", () => move(i, -1), "", i === 0), btn("↓", "Move " + it.file.name + " later", () => move(i, 1), "", i === items.length - 1));
+      ctl.append(btn("⟳", "Rotate " + it.file.name + " by a quarter turn", () => rotate(i), "rotbtn", pdf));
       ctl.append(btn("Remove", "Remove " + it.file.name, () => remove(i), "del"));
       li.append(idx, img, meta, ctl); return li;
     }));
     note.textContent = items.length ? items.length + " of " + MAX_FILES + " files, " + prettySize(total()) + " in total." + (items.length > 1 ? " They are used in this order." : "") : "";
   }
   function move(i, d) { [items[i], items[i + d]] = [items[i + d], items[i]]; sync(); }
+  function rotate(i) { items[i].rot = ((items[i].rot || 0) + 90) % 360; render(); }
   function remove(i) { const [it] = items.splice(i, 1); if (it.url) URL.revokeObjectURL(it.url); sync(); }
   function add(files) {
     const problems = []; let added = 0;
@@ -177,7 +182,7 @@ function setupMulti(root, input, { types, totalMax, onChange }) {
       if (f.size > MAX_BYTES) { problems.push("“" + f.name + "” is " + prettySize(f.size) + ", over the 8 MB limit."); continue; }
       if (items.length >= MAX_FILES) { problems.push("You can add up to " + MAX_FILES + " files at a time."); break; }
       if (total() + f.size > totalMax) { problems.push("“" + f.name + "” would take the total over " + prettySize(totalMax) + "."); continue; }
-      items.push({ file: f, url: f.type === "application/pdf" ? null : URL.createObjectURL(f) }); added++;
+      items.push({ file: f, url: f.type === "application/pdf" ? null : URL.createObjectURL(f), rot: 0 }); added++;
     }
     if (added) { sync(); if (!problems.length) $("#out").innerHTML = ""; }
     if (problems.length) show([...new Set(problems)].join(" "), true);
@@ -187,16 +192,40 @@ function setupMulti(root, input, { types, totalMax, onChange }) {
   [["dragenter", true], ["dragover", true], ["dragleave", false], ["drop", false]].forEach(([ev, on]) => root.addEventListener(ev, e => { e.preventDefault(); root.querySelector(".drop").classList.toggle("over", on); }));
   root.addEventListener("drop", e => add([...(e.dataTransfer?.files || [])]));
   render();
-  return { add, clear };
+  return { add, clear, prepared: () => Promise.all(items.map(it => shrinkImage(it.file, it.rot || 0))) };
 }
-const picBox = setupMulti($("#dPic"), $("#pic"), { types: ["image/png", "image/jpeg", "image/webp", "application/pdf"], totalMax: 14 * 1024 * 1024, onChange: f => { state.files = f; tick(); } });
-const docBox = setupMulti($("#dDoc"), $("#doc"), { types: ["application/pdf", "image/png", "image/jpeg"], totalMax: 30 * 1024 * 1024, onChange: f => { state.docs = f; tick(); } });
+// Photos are rotated as the user set them and shrunk to a JPEG of at most 2200 px before upload. Smaller files
+// upload faster and read more reliably. PDFs and small, unrotated photos are sent as they are.
+const MAX_SIDE = 2200;
+async function shrinkImage(file, rot) {
+  if (file.type === "application/pdf" || typeof createImageBitmap !== "function") return file;
+  let bm;
+  try { bm = await createImageBitmap(file); } catch { return file; }
+  const scale = Math.min(1, MAX_SIDE / Math.max(bm.width, bm.height));
+  if (!rot && scale === 1 && file.size < 1.5 * 1024 * 1024) { bm.close(); return file; }
+  const swap = rot % 180 === 90;
+  const cw = Math.round((swap ? bm.height : bm.width) * scale), ch = Math.round((swap ? bm.width : bm.height) * scale);
+  const canvas = document.createElement("canvas"); canvas.width = cw; canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cw, ch); // transparent PNGs become white paper
+  ctx.translate(cw / 2, ch / 2); ctx.rotate((rot * Math.PI) / 180);
+  ctx.drawImage(bm, (-bm.width * scale) / 2, (-bm.height * scale) / 2, bm.width * scale, bm.height * scale);
+  bm.close();
+  const blob = await new Promise(ok => canvas.toBlob(ok, "image/jpeg", 0.88));
+  if (!blob) return file;
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified });
+}
+const picBox = setupMulti($("#dPic"), $("#pic"), { types: ["image/png", "image/jpeg", "image/webp", "application/pdf"], totalMax: 14 * 1024 * 1024, onChange: f => { state.files = f; tick(); saveDraft(); } });
+const docBox = setupMulti($("#dDoc"), $("#doc"), { types: ["application/pdf", "image/png", "image/jpeg"], totalMax: 30 * 1024 * 1024, onChange: f => { state.docs = f; tick(); saveDraft(); } });
 // paste a screenshot or copied picture straight into whichever step is open
 document.addEventListener("paste", e => {
   const fs = [...(e.clipboardData?.files || [])]; if (!fs.length || state.busy) return;
   if (!$("#imgForm").classList.contains("hide")) picBox.add(fs); else if (!$("#signForm").classList.contains("hide")) docBox.add(fs);
 });
-setupDrop($("#dSig"), $("#sig"), ["image/png", "image/jpeg"], f => { state.sig = f; $("#prev").innerHTML = ""; tick(); if (f && $("#clean").checked) cleanSignature(f); });
+setupDrop($("#dSig"), $("#sig"), ["image/png", "image/jpeg"], f => {
+  state.sig = f; state.sigCleaned = false; $("#prev").innerHTML = ""; tick(); saveDraft();
+  if (f && $("#clean").checked && signedIn) cleanSignature(f); // cleaning uses the server, so it waits for sign-in; Generate does it otherwise
+});
 
 async function cleanSignature(original) {
   state.cleaning = true; show("Cleaning up your signature…");
@@ -205,53 +234,72 @@ async function cleanSignature(original) {
     const r = await api("/api/clean-signature", { method: "POST", body: fd });
     if (!r.ok) throw new Error((await r.json()).error);
     const blob = await r.blob();
-    state.sig = new File([blob], "signature.png", { type: "image/png" });
+    state.sig = new File([blob], "signature.png", { type: "image/png" }); state.sigCleaned = true; saveDraft();
     const img = document.createElement("img"); img.src = URL.createObjectURL(blob); img.alt = "Cleaned signature"; img.className = "sigprev";
     const t = document.createElement("p"); t.textContent = "This cleaned signature will be used:";
     $("#prev").replaceChildren(t, img); $("#out").innerHTML = "";
   } catch (err) {
-    state.sig = null;
+    state.sig = null; state.sigCleaned = false;
     show((err.message || "We couldn’t read that picture.") + " Try a clearer photo, or untick “Clean up my signature” to use it as it is.", true);
   } finally { state.cleaning = false; tick(); }
 }
 $("#clean").addEventListener("change", () => {
   $("#prev").innerHTML = "";
   const original = $("#sig").files[0];
-  if (original) { state.sig = original; if ($("#clean").checked) cleanSignature(original); }
+  if (original) { state.sig = original; state.sigCleaned = false; if ($("#clean").checked && signedIn) cleanSignature(original); }
   tick();
 });
 
 // ---------- create / sign ----------
 $("#go").addEventListener("click", async () => {
   if (state.busy) return;
+  // Making a file works without an account (a few free tries a day). Signing a document needs one:
+  // nothing is sent until the user is signed in, and their choices stay on the page.
+  if (!signedIn && state.task === "sign") {
+    state.pendingGenerate = true; saveNow();
+    return showAuth("in", "Sign in or create a free account to sign your documents. Your choices stay on this page.");
+  }
   const fd = new FormData(); let url;
   if (state.task === "sign") {
     if (state.cleaning) return show("Still cleaning your signature. One moment…");
     if (!state.docs.length || !state.sig) return show("Add at least one document and your signature picture first.", true);
-    state.docs.forEach(d => fd.append("doc", d)); fd.append("sig", state.sig);
+    if ($("#clean").checked && !state.sigCleaned) { // clean the signature now that the user is signed in
+      await cleanSignature(state.sig);
+      if (!state.sigCleaned) return;
+    }
+    state.docs.forEach(d => fd.append("doc", d));
+    fd.append("sig", state.sig);
     fd.append("page", $("#pgn").value || $("#pg").value); fd.append("position", $("#pos").value); fd.append("size", $("#sz").value);
     url = "/api/sign";
   } else {
     const optional = OPTIONAL_PICTURE.includes(state.task);
     if (!optional && !state.files.length) return show("Add at least one file first.", true);
     if (optional && !$("#notes").value.trim()) return show("Tell us what you need in the box.", true);
-    state.files.forEach(f => fd.append("image", f));
+    show("Preparing your photos…");
+    (await picBox.prepared()).forEach(f => fd.append("image", f));
     fd.append("template", state.task); fd.append("format", fmtValue()); fd.append("notes", $("#notes").value);
     url = "/api/jobs";
   }
   setBusy(true); show("Working on it…");
+  state.uploading = true;
   try {
     const r = await api(url, { method: "POST", body: fd }), j = await r.json();
-    if (!r.ok) throw new Error(j.error);
+    if (!r.ok) {
+      if (j.needsAccount && !signedIn) { state.pendingGenerate = true; saveNow(); setBusy(false); show(""); return showAuth("up", j.error + " Your choices stay on this page."); }
+      throw new Error(j.error);
+    }
+    store.set(JOB_KEY, { id: j.id, at: Date.now(), uid: me() }); // a reload now picks this job up again
     poll(j.id);
   } catch (e) { show(e.message || "Something went wrong. Please try again.", true); setBusy(false); }
+  finally { state.uploading = false; }
 });
 function setBusy(b) { state.busy = b; $("#go").disabled = b; }
 
-async function poll(id, misses = 0) {
+async function poll(id, misses = 0, quiet = false) {
   let j;
   try {
     const r = await api("/api/jobs/" + id); j = await r.json();
+    if (r.status === 404) { store.del(JOB_KEY); setBusy(false); return quiet ? $("#out").replaceChildren() : show(j.error || "That job has expired. Please start again.", true); }
     if (!r.ok) throw new Error(j.error || "Request failed");
   } catch (e) {
     if (misses < 3) return setTimeout(() => poll(id, misses + 1), 2000); // brief network blips are retried
@@ -259,7 +307,7 @@ async function poll(id, misses = 0) {
   }
   if (j.status === "working") { show(j.step || "Working on it…"); return setTimeout(() => poll(id), 1500); }
   setBusy(false);
-  if (j.status !== "done") return show(j.error || "Something went wrong. Please try again.", true);
+  if (j.status !== "done") { store.del(JOB_KEY); return show(j.error || "Something went wrong. Please try again.", true); }
   showDone(id, j); loadHistory();
 }
 function showDone(id, j) {
@@ -270,19 +318,94 @@ function showDone(id, j) {
   const s = document.createElement("p"); s.textContent = j.ext === "zip" ? "Your " + j.count + " signed PDFs are in one ZIP file, ready to download." : (j.count > 1 ? "Made from your " + j.count + " files. " : "") + "Your " + (EXT_NAME[j.ext] || "file") + " (." + j.ext + ") is ready to download.";
   const acts = document.createElement("div"); acts.className = "acts";
   const dl = document.createElement("button"); dl.type = "button"; dl.className = "btn"; dl.textContent = "Download";
+  if (j.preview) { const pv = document.createElement("button"); pv.type = "button"; pv.className = "btn outline"; pv.textContent = "Preview and edit"; pv.addEventListener("click", () => openPreview(id, j, pv)); acts.append(pv); }
   dl.addEventListener("click", () => download(id, j));
   const again = document.createElement("button"); again.type = "button"; again.className = "btn outline"; again.textContent = "Make another";
   again.addEventListener("click", resetForm);
-  acts.append(dl, again); box.append(badge, tag, h, s);
+  acts.append(dl);
+  if (canShareFiles()) { const sh = document.createElement("button"); sh.type = "button"; sh.className = "btn outline"; sh.textContent = "Share"; sh.addEventListener("click", () => shareFile(id, j)); acts.append(sh); }
+  acts.append(again); box.append(badge, tag, h, s);
   if (j.note) { const n = document.createElement("p"); n.className = "note"; n.textContent = j.note; box.append(n); }
+  if (!signedIn) { const n = document.createElement("p"); n.className = "note"; n.textContent = "Like it? Create a free account to keep your files for 90 days, save your details and sign documents."; box.append(n); }
   box.append(acts);
   $("#out").replaceChildren(box); dl.focus();
+  clearFiles(); dropDraft(); // the file is made, so the saved draft (and its stored copies of the pictures) is no longer needed
+}
+// Preview and edit before downloading. Everything is added as text (never as HTML) and read back as plain text,
+// so nothing in the document can run as code. Edits are saved to the server, which rebuilds the file.
+async function openPreview(id, j, opener) {
+  let data;
+  try { const r = await api("/api/jobs/" + id + "/preview"); data = await r.json(); if (!r.ok) throw new Error(data.error); }
+  catch (e) { return show(e.message || "We couldn\u2019t load the preview. Please try again.", true); }
+  const dlg = document.createElement("dialog"); dlg.className = "pv";
+  const bar = document.createElement("div"); bar.className = "pv-bar";
+  const label = document.createElement("strong"); label.textContent = "Preview and edit";
+  const HINT = (j.ext === "xlsx" ? "Each table opens as its own sheet in Excel. " : "") + "Click any text to fix it before you download.";
+  const hint = document.createElement("span"); hint.textContent = HINT;
+  const close = document.createElement("button"); close.type = "button"; close.className = "btn outline sm"; close.textContent = "Close";
+  const save = document.createElement("button"); save.type = "button"; save.className = "btn outline sm"; save.textContent = "Save changes"; save.disabled = true;
+  const get = document.createElement("button"); get.type = "button"; get.className = "btn sm"; get.textContent = "Download";
+  const grp = document.createElement("div"); grp.className = "pv-act"; grp.append(close, save, get);
+  const txt = document.createElement("div"); txt.className = "pv-lbl"; txt.append(label, hint);
+  bar.append(txt, grp);
+  let dirty = false;
+  const mark = () => { dirty = true; save.disabled = false; save.textContent = "Save changes"; hint.textContent = HINT; };
+  const edit = (el, oneLine = true) => {
+    el.contentEditable = "plaintext-only"; if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+    el.classList.add("pv-ed"); el.spellcheck = true; el.addEventListener("input", mark);
+    if (oneLine) el.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+    return el;
+  };
+  const paper = document.createElement("article"); paper.className = "pv-paper";
+  const title = document.createElement("h1"); title.textContent = data.title; paper.append(edit(title));
+  for (const b of data.blocks || []) {
+    if (b.type === "heading") { const h = document.createElement("h2"); h.textContent = b.text; paper.append(edit(h)); }
+    else if (b.type === "bullets") { const ul = document.createElement("ul"); for (const i of b.items) { const li = document.createElement("li"); li.textContent = i; ul.append(edit(li)); } paper.append(ul); }
+    else if (b.type === "table") {
+      const wrap = document.createElement("div"); wrap.className = "pv-tw"; const tb = document.createElement("table");
+      const n = Math.max(...b.rows.map(r => r.length));
+      b.rows.forEach((r, ri) => { const tr = document.createElement("tr"); for (let c = 0; c < n; c++) { const cell = document.createElement(ri === 0 ? "th" : "td"); cell.textContent = r[c] ?? ""; tr.append(edit(cell)); } tb.append(tr); });
+      wrap.append(tb); paper.append(wrap);
+    } else { const p = document.createElement("p"); p.textContent = b.text; paper.append(edit(p, false)); }
+  }
+  // Read the page back into document data (same order it was drawn in).
+  const collect = () => {
+    const t = x => x.textContent.replace(/\u00a0/g, " ").trim(), blocks = []; let ttl = "";
+    for (const el of paper.children) {
+      if (el.tagName === "H1") ttl = t(el);
+      else if (el.tagName === "H2") blocks.push({ type: "heading", text: t(el) });
+      else if (el.tagName === "UL") blocks.push({ type: "bullets", items: [...el.children].map(t) });
+      else if (el.classList.contains("pv-tw")) blocks.push({ type: "table", rows: [...el.querySelectorAll("tr")].map(tr => [...tr.children].map(t)) });
+      else blocks.push({ type: "paragraph", text: el.textContent.replace(/\u00a0/g, " ").trim() });
+    }
+    return { title: ttl, blocks };
+  };
+  async function saveEdits() {
+    if (!dirty) return true;
+    save.disabled = true; save.textContent = "Saving\u2026";
+    try {
+      const r = await api("/api/jobs/" + id + "/doc", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "We couldn\u2019t save your changes.");
+      dirty = false; save.textContent = "Saved"; if (d.title) j.title = d.title; if (d.note) hint.textContent = d.note;
+      return true;
+    } catch (e) { save.disabled = false; save.textContent = "Save changes"; hint.textContent = e.message; return false; }
+  }
+  dlg.append(bar, paper); document.body.append(dlg);
+  const done = () => { if (dirty && !confirm("Close without saving your changes?")) return; dlg.close(); };
+  close.addEventListener("click", done);
+  save.addEventListener("click", saveEdits);
+  get.addEventListener("click", async () => { if (await saveEdits()) download(id, j); });
+  dlg.addEventListener("cancel", e => { if (dirty && !confirm("Close without saving your changes?")) e.preventDefault(); });
+  dlg.addEventListener("click", e => { if (e.target === dlg) done(); });
+  dlg.addEventListener("close", () => { dlg.remove(); opener?.focus(); });
+  dlg.showModal(); close.focus();
 }
 function resetForm() {
   picBox.clear(); docBox.clear(); { const el = $("#sig"); el.value = ""; el.dispatchEvent(new Event("change")); }
   $("#notes").value = ""; $("#pgn").value = ""; $("#prev").innerHTML = ""; $("#out").innerHTML = "";
   document.querySelectorAll("input[name=t]").forEach(r => (r.checked = false));
-  state.task = null; state.files = []; state.docs = []; state.sig = null;
+  state.task = null; state.files = []; state.docs = []; state.sig = null; state.sigCleaned = false; store.del(JOB_KEY); dropDraft(); clearFiles();
   $("#imgForm").classList.add("hide"); $("#signForm").classList.add("hide"); $("#go").classList.add("hide");
   tick(); $("#start").scrollIntoView({ behavior: "smooth" });
 }
@@ -308,7 +431,17 @@ function mountAccount() {
   menu.className = "acct-menu hide"; menu.setAttribute("role", "menu");
   const item = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = label; b.addEventListener("click", () => { close(); fn(); }); return b; };
   const close = () => { menu.classList.add("hide"); btn.setAttribute("aria-expanded", "false"); };
-  menu.append(item("Manage account", () => Clerk.openUserProfile({ appearance: CLERK_LOOK })), item("Sign out", () => Clerk.signOut()));
+  menu.append(item("Manage account", () => Clerk.openUserProfile({ appearance: CLERK_LOOK })), item("Sign out", async () => {
+    if (signingOut) return;
+    await wipeWork(); // nothing of this person's work stays in the browser after Sign out
+    signingOut = true; // one controlled exit: let Clerk finish ending the session, then load the home page fresh
+    try { await Clerk.signOut({ redirectUrl: "/" }); }
+    catch (e) {
+      signingOut = false; console.error("Sign out failed:", e);
+      return show("We couldn’t sign you out: " + ((e && e.message) || "please try again."), true);
+    }
+    location.assign("/");
+  }));
   btn.addEventListener("click", e => { e.stopPropagation(); const open = menu.classList.toggle("hide") === false; btn.setAttribute("aria-expanded", String(open)); });
   document.addEventListener("click", e => { if (!box.contains(e.target)) close(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
@@ -342,6 +475,160 @@ async function loadHistory() {
 }
 $("#clr").addEventListener("click", async () => { await api("/api/history", { method: "DELETE" }); loadHistory(); });
 
+// ---------- keep the user's work: choices, files, and a running job survive reloads, crashes and sign-in ----------
+// Choices go to localStorage and files to IndexedDB, both for 6 hours. A running or just-finished job id is kept for 15 minutes
+// (as long as the server holds the job), so a reload picks the job up again instead of starting over.
+const DRAFT_KEY = "dh-draft2", JOB_KEY = "dh-job", DRAFT_TTL = 6 * 3600e3, JOB_TTL = 15 * 60e3;
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const me = () => { try { return (typeof Clerk !== "undefined" && Clerk.user && Clerk.user.id) || null; } catch { return null; } };
+const dropDraft = () => store.del(DRAFT_KEY);
+function clearPending() { const d = store.get(DRAFT_KEY); if (d) { d.pending = false; store.set(DRAFT_KEY, d); } } // "Generate was pressed" is used once
+function draftDb() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open("dh-draft", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("files");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+}
+async function putKeys(entries) { // { key: value, key2: null } where null removes the key
+  try {
+    const db = await draftDb();
+    await new Promise((ok, no) => {
+      const tx = db.transaction("files", "readwrite"), os = tx.objectStore("files");
+      for (const [k, v] of Object.entries(entries)) v == null ? os.delete(k) : os.put(v, k);
+      tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+    });
+    db.close();
+  } catch {}
+}
+const clearFiles = () => putKeys({ current: null, docs: null, sig: null });
+async function takeKey(key) {
+  try {
+    const db = await draftDb();
+    const rec = await new Promise((ok, no) => { const r = db.transaction("files").objectStore("files").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    db.close();
+    return rec && Date.now() - rec.at < DRAFT_TTL ? rec.files : [];
+  } catch { return []; }
+}
+function applyFiles(files, sel = "#pic") {
+  if (!files || !files.length) return false;
+  const dt = new DataTransfer(); files.forEach(f => dt.items.add(f));
+  const el = $(sel); el.files = dt.files; el.dispatchEvent(new Event("change"));
+  return true;
+}
+
+let saveTimer;
+function saveDraft() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); } // called after every edit; saves once typing pauses
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!state.restored || state.restoring) return; // never save a half-empty page over a draft that hasn't been restored yet
+  const has = state.task || $("#notes").value.trim() || state.files.length || state.docs.length || state.sig;
+  if (!has) { dropDraft(); return clearFiles(); }
+  const at = Date.now();
+  store.set(DRAFT_KEY, { at, uid: me(), task: state.task, fmt: fmtValue(), notes: $("#notes").value, pgn: $("#pgn").value, pg: $("#pg").value, pos: $("#pos").value, sz: $("#sz").value,
+    clean: $("#clean").checked, sigCleaned: state.sigCleaned, pending: state.pendingGenerate });
+  await putKeys({ current: state.files.length ? { files: state.files, at } : null, docs: state.docs.length ? { files: state.docs, at } : null, sig: state.sig ? { files: [state.sig], at } : null });
+}
+async function wipeWork() { clearTimeout(saveTimer); dropDraft(); store.del(JOB_KEY); await clearFiles(); } // used on sign-out so nothing is left behind on a shared computer
+
+async function restoreDraft() {
+  state.restoring = true;
+  try {
+    const d = store.get(DRAFT_KEY);
+    if (!d || Date.now() - d.at > DRAFT_TTL || (d.uid && me() && d.uid !== me())) { // nothing saved, too old, or it belongs to someone else
+      if (d) { dropDraft(); await clearFiles(); }
+      return;
+    }
+    const [pics, docs, sigs] = await Promise.all([takeKey("current"), takeKey("docs"), takeKey("sig")]);
+    if (d.task) { const r = document.querySelector(`input[name=t][value="${d.task}"]`); if (r) { r.checked = true; r.dispatchEvent(new Event("change")); } }
+    if (d.fmt) { const f = document.querySelector(`input[name=f][value="${d.fmt}"]`); if (f) f.checked = true; }
+    $("#notes").value = d.notes || ""; $("#pgn").value = d.pgn || "";
+    for (const [id, v] of [["#pg", d.pg], ["#pos", d.pos], ["#sz", d.sz]]) if (v) $(id).value = v;
+    $("#clean").checked = d.clean !== false;
+    let got = !!(d.task || (d.notes || "").trim());
+    got = applyFiles(pics, "#pic") || got;
+    got = applyFiles(docs, "#doc") || got;
+    if (sigs.length) {
+      const wantClean = $("#clean").checked;
+      if (d.sigCleaned) $("#clean").checked = false; // already cleaned once: do not clean it again
+      applyFiles(sigs, "#sig");
+      $("#clean").checked = wantClean;
+      if (d.sigCleaned) {
+        state.sigCleaned = true;
+        const img = document.createElement("img"); img.src = URL.createObjectURL(state.sig); img.alt = "Cleaned signature"; img.className = "sigprev";
+        const t = document.createElement("p"); t.textContent = "This cleaned signature will be used:";
+        $("#prev").replaceChildren(t, img);
+      }
+      got = true;
+    }
+    if (got) notice("Welcome back. We kept your files and choices, so you can carry on.");
+    if (d.pending && state.task) { // they had pressed Generate: carry on once they are signed in
+      if (signedIn) { clearPending(); setTimeout(() => $("#go").click(), 400); } // consumed: a reload must not run it again
+      else state.pendingGenerate = true;
+    }
+  } finally { state.restoring = false; state.restored = true; }
+}
+function notice(msg) {
+  const p = document.createElement("p"); p.className = "note"; p.textContent = msg; p.setAttribute("role", "status");
+  $("#out").replaceChildren(p);
+}
+
+// A job that was running (or just finished) when the page reloaded is picked up again.
+function resumeJob() {
+  const j = store.get(JOB_KEY);
+  if (!j) return;
+  if (Date.now() - j.at > JOB_TTL || (j.uid && j.uid !== me())) return store.del(JOB_KEY);
+  setBusy(true); show("Picking up where you left off…"); poll(j.id, 0, true);
+}
+
+// Save on every edit, and whenever the page is hidden or closed (phones often skip the close event, but always report "hidden").
+for (const s of ["#notes", "#pgn"]) $(s).addEventListener("input", saveDraft);
+for (const s of ["#pg", "#pos", "#sz", "#clean"]) $(s).addEventListener("change", saveDraft);
+document.querySelectorAll("input[name=t],input[name=f]").forEach(r => r.addEventListener("change", saveDraft));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveNow(); });
+window.addEventListener("pagehide", saveNow);
+// Only while a file is still being sent: leaving then would cancel the upload.
+window.addEventListener("beforeunload", e => { if (state.uploading) { e.preventDefault(); e.returnValue = ""; } });
+
+// Signed-out visitors can browse. Sign-in is asked for when they press Generate, or from the header link.
+function applyAuthUI() {
+  $("#acct").classList.toggle("hide", !signedIn);
+  $("#signin-link").classList.toggle("hide", signedIn);
+  if (signedIn) $("#auth").classList.add("hide");
+  document.querySelectorAll(".views").forEach(v => v.classList.toggle("hide", !signedIn));
+  if (!signedIn) showView("viewMake");
+}
+function mountAuth(mode) {
+  const box = $("#auth-box");
+  for (const un of [Clerk.unmountSignIn, Clerk.unmountSignUp]) try { un.call(Clerk, box); } catch {}
+  document.querySelectorAll("#auth [data-mode]").forEach(b => { const o = b.dataset.mode === mode; b.classList.toggle("on", o); b.setAttribute("aria-selected", String(o)); });
+  $("#auth-title").textContent = mode === "in" ? "Welcome back" : "Create your account";
+  $("#auth-note").textContent = mode === "in" ? "" : "Free to start.";
+  (mode === "in" ? Clerk.mountSignIn : Clerk.mountSignUp).call(Clerk, box, { appearance: AUTH_LOOK, routing: "virtual" });
+}
+function showAuth(mode, why) {
+  const card = $("#auth"), hint = $("#auth-why");
+  card.classList.remove("hide");
+  hint.textContent = why || "";
+  hint.classList.toggle("hide", !why);
+  mountAuth(mode);
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+async function onSignedIn() {
+  signedIn = true;
+  applyAuthUI(); mountAccount(); loadHistory();
+  if (state.pendingGenerate) { // the user pressed Generate before signing in: carry on with their choices
+    state.pendingGenerate = false; clearPending();
+    show("Signed in. Making your file…");
+    $("#go").click();
+  }
+}
+
 (async () => {
   try {
     const cfg = await (await fetch("/api/config")).json(), base = "https://" + cfg.frontendApi + "/npm/@clerk/";
@@ -353,24 +640,102 @@ $("#clr").addEventListener("click", async () => { await api("/api/history", { me
     await load(base + "ui@1/dist/ui.browser.js");
     await load(base + "clerk-js@6/dist/clerk.browser.js", { "data-clerk-publishable-key": cfg.publishableKey });
     await Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-    const on = !!Clerk.isSignedIn;
-    $("#app").classList.toggle("hide", !on); $("#auth").classList.toggle("hide", on);
-    $("#acct").classList.toggle("hide", !on); $("#signin-link").classList.toggle("hide", on);
-    if (on) { mountAccount(); loadHistory(); }
-    else {
-      const box = $("#auth-box"), tabs = document.querySelectorAll("#auth [data-mode]");
-      const show = m => {
-        for (const un of [Clerk.unmountSignIn, Clerk.unmountSignUp]) try { un.call(Clerk, box); } catch {}
-        tabs.forEach(b => { const o = b.dataset.mode === m; b.classList.toggle("on", o); b.setAttribute("aria-selected", o); });
-        $("#auth-title").textContent = m === "in" ? "Welcome back" : "Create your account";
-        $("#auth-note").textContent = m === "in" ? "" : "Free to start.";
-        (m === "in" ? Clerk.mountSignIn : Clerk.mountSignUp).call(Clerk, box, { appearance: AUTH_LOOK, routing: "virtual" });
-      };
-      tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.mode))); show("in");
-    }
-    Clerk.addListener(e => { if (!!e.user !== on) location.reload(); });
+    signedIn = !!Clerk.isSignedIn;
+    applyAuthUI();
+    document.querySelectorAll("#auth [data-mode]").forEach(b => b.addEventListener("click", () => mountAuth(b.dataset.mode)));
+    $("#signin-link").addEventListener("click", () => showAuth("in", ""));
+    Clerk.addListener(e => {
+      if (e.user && !signedIn) onSignedIn();
+      else if (!e.user && signedIn && !signingOut) location.reload(); // signed out somewhere else (another tab)
+    });
+    if (signedIn) onSignedIn();
+    await restoreDraft();
+    resumeJob();
   } catch {
+    await restoreDraft().catch(() => {}); // even if sign-in can't load, the visitor gets their work back
     $("#auth-note").textContent = "Sign-in couldn’t load. Check the Clerk keys in .env, then refresh this page.";
     $("#auth-note").className = "hint err";
   }
 })();
+// Quick links on the home page open the workspace with that task already chosen.
+document.querySelectorAll("[data-task]").forEach(a => a.addEventListener("click", () => {
+  const r = document.querySelector(`input[name=t][value="${a.dataset.task}"]`);
+  if (!r) return;
+  r.checked = true; r.dispatchEvent(new Event("change"));
+}));
+
+// WhatsApp button: shown only once data-number holds a real number (digits with country code, e.g. 2547XXXXXXXX).
+const waBtn = document.getElementById("wa");
+if (waBtn) {
+  const digits = (waBtn.dataset.number || "").replace(/\D/g, "");
+  if (digits.length >= 8) {
+    waBtn.href = "https://wa.me/" + digits + "?text=" + encodeURIComponent("Hello Doc Helper, I need help with a document.");
+    waBtn.hidden = false;
+  }
+}
+
+// ---------- share and library ----------
+const say = (el, text, bad) => { el.textContent = text; el.classList.toggle("err", !!bad); };
+const fileName = j => (j.title || "document").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + "." + j.ext;
+const canShareFiles = () => !!navigator.canShare && navigator.canShare({ files: [new File([""], "document.pdf", { type: "application/pdf" })] });
+async function shareFile(id, j) {
+  const r = await api("/api/jobs/" + id + "/download");
+  if (!r.ok) return show("That file has expired. Please create it again.", true);
+  const file = new File([await r.blob()], fileName(j), { type: j.mime || "application/octet-stream" });
+  try { await navigator.share({ files: [file], title: j.title || "Document" }); }
+  catch (e) { if (e.name !== "AbortError") show("Sharing didn’t work on this device. Use Download instead.", true); }
+}
+
+// Views: switch between making a file and the library.
+const VIEW_IDS = ["viewMake", "viewLibrary"];
+function showView(id) {
+  for (const v of VIEW_IDS) $("#" + v).classList.toggle("hide", v !== id);
+  document.querySelectorAll(".view").forEach(b => { const on = b.dataset.view === id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  if (id === "viewLibrary") loadLibrary();
+}
+document.querySelectorAll(".view").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+
+// Library
+async function loadLibrary() {
+  const list = $("#libList"), msg = $("#libEmpty");
+  const r = await api("/api/library"), j = await r.json().catch(() => ({}));
+  if (!r.ok) { list.replaceChildren(); say(msg, j.error || "Your library couldn’t load. Please try again.", true); msg.classList.remove("hide"); return; }
+  list.replaceChildren(...j.items.map(libItem));
+  say(msg, j.items.length ? "" : "Nothing here yet. Files you make will appear here for 90 days.", false);
+  msg.classList.toggle("hide", j.items.length > 0);
+}
+function libItem(it) {
+  const li = document.createElement("li");
+  const meta = document.createElement("span"); meta.className = "meta";
+  const b = document.createElement("b"); b.textContent = it.title || "Document";
+  const s = document.createElement("small");
+  s.textContent = (EXT_NAME[it.ext] || "File") + (it.count > 1 ? ", " + it.count + " files" : "") + ", made " + new Date(it.createdAt).toLocaleDateString() + ". Kept until " + new Date(it.expiresAt).toLocaleDateString() + ".";
+  meta.append(b, s);
+  const acts = document.createElement("span"); acts.className = "fctl";
+  const dl = document.createElement("button"); dl.type = "button"; dl.className = "btn outline sm"; dl.textContent = "Download";
+  dl.addEventListener("click", () => libDownload(it));
+  const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "Delete";
+  del.addEventListener("click", () => libDelete(it));
+  acts.append(dl, del); li.append(meta, acts); return li;
+}
+async function libDownload(it) {
+  const r = await api("/api/library/" + it.id + "/download");
+  if (!r.ok) return say($("#libEmpty"), "That file couldn’t be downloaded. Please try again.", true);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = fileName(it); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function libDelete(it) {
+  if (!confirm("Delete “" + (it.title || "this file") + "”? This can’t be undone.")) return;
+  const r = await api("/api/library/" + it.id, { method: "DELETE" });
+  if (!r.ok) say($("#libEmpty"), "That file couldn’t be deleted. Please try again.", true);
+  loadLibrary();
+}
+
+// Delete everything
+$("#delAll").addEventListener("click", async () => {
+  if (!confirm("Delete your library and history? This can’t be undone.")) return;
+  const r = await api("/api/me/data", { method: "DELETE" });
+  if (!r.ok) return say($("#delMsg"), "Your data couldn’t be deleted. Please try again.", true);
+  say($("#delMsg"), "All your data has been deleted.", false);
+  loadLibrary(); loadHistory();
+});
