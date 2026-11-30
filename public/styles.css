@@ -321,3 +321,10 @@ textarea:focus,select:focus,input[type=number]:focus{outline:none;border-color:v
 .pv-ed{white-space:pre-wrap;border-radius:4px;outline:0;transition:background-color .15s ease}
 .pv-ed:hover{background:rgb(0 0 0/.035)}
 .pv-ed:focus{background:rgb(15 118 110/.09);box-shadow:0 0 0 2px rgb(15 118 110/.35)}
+
+/* Editable entries (jobs, education) */
+.pv-entry{margin:.9em 0 .3em}
+.pv-er{display:flex;justify-content:space-between;gap:1em;align-items:baseline}
+.pv-er .t{font-weight:700;flex:1 1 auto;min-width:3em}
+.pv-er .d{color:#6b7780;font-size:.9em;flex:0 1 auto;text-align:right;min-width:3em}
+.pv-entry .s{color:#6b7780;font-style:italic}

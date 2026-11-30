@@ -3,7 +3,7 @@
 // which every Word install has, so nothing depends on fonts being embedded.
 import PDFDocument from "pdfkit";
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, LevelFormat, AlignmentType,
-  Footer, PageNumber, BorderStyle, ShadingType, HeadingLevel, TableLayoutType } from "docx";
+  Footer, PageNumber, BorderStyle, ShadingType, HeadingLevel, TableLayoutType, TabStopType } from "docx";
 import { fileURLToPath } from "node:url";
 
 const fontFile = (pkg, name) => fileURLToPath(new URL(`./node_modules/@fontsource/${pkg}/files/${pkg}-latin-${name}.woff`, import.meta.url));
@@ -22,6 +22,9 @@ export const THEMES = {
 export const themeFor = () => "modern";
 
 const blocks = d => (Array.isArray(d.blocks) ? d.blocks : []);
+// "Label: text" bullets (such as the categories in a CV's skills list) get a bold label.
+const LABEL = /^([^:.;]{2,40}):\s+([\s\S]+)$/;
+const splitLabel = s => { const m = LABEL.exec(String(s ?? "")); return m ? [m[1] + ":", " " + m[2]] : null; };
 const str = v => String(v ?? "");
 
 // ---------------- Word ----------------
@@ -34,7 +37,12 @@ export async function toDocx(d, themeName = "modern") {
   ];
   for (const b of blocks(d)) {
     if (b.type === "heading") kids.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [run(b.text)] }));
-    else if (b.type === "bullets") for (const i of b.items || []) kids.push(new Paragraph({ numbering: { reference: "bul", level: 0 }, spacing: { after: 60 }, children: [run(i)] }));
+    else if (b.type === "entry") { // job / education line: bold title, dates on the right, employer underneath; kept together with what follows
+      kids.push(new Paragraph({ keepNext: true, spacing: { before: 200, after: 0 }, tabStops: [{ type: TabStopType.RIGHT, position: W }],
+        children: [run(b.title, { bold: true, size: 23 }), ...(b.dates ? [run("\t" + b.dates, { color: t.muted, size: 20 })] : [])] }));
+      if (b.subtitle) kids.push(new Paragraph({ keepNext: true, spacing: { before: 0, after: 80 }, children: [run(b.subtitle, { color: t.muted, italics: true })] }));
+    }
+    else if (b.type === "bullets") for (const i of b.items || []) { const l = splitLabel(i); kids.push(new Paragraph({ numbering: { reference: "bul", level: 0 }, spacing: { after: 60 }, children: l ? [run(l[0], { bold: true }), run(l[1])] : [run(i)] })); }
     else if (b.type === "table" && b.rows?.length) {
       const n = Math.max(...b.rows.map(r => r.length)), w = Math.floor(W / n);
       const edge = { style: BorderStyle.SINGLE, size: 4, color: "D5DBE0" };
@@ -95,14 +103,28 @@ export function toPdf(d, themeName = "modern") {
       if (b.type === "heading") {
         if (pdf.y + 60 > bottom()) pdf.addPage();
         pdf.moveDown(0.6).font(t.headB).fontSize(15).fillColor(hex(t.accent)).text(str(b.text), M, pdf.y, { width: CW }).moveDown(0.3);
+      } else if (b.type === "entry") {
+        if (pdf.y + 70 > bottom()) pdf.addPage(); // never leave a job title alone at the bottom of a page
+        pdf.moveDown(0.5);
+        const y = pdf.y; pdf.font("Sans").fontSize(9.5);
+        const dw = b.dates ? pdf.widthOfString(str(b.dates)) : 0;
+        pdf.font("SansB").fontSize(11).fillColor(hex(t.ink)).text(str(b.title), M, y, { width: CW - dw - (dw ? 14 : 0), lineGap: 2 });
+        const yAfter = pdf.y;
+        if (dw) pdf.font("Sans").fontSize(9.5).fillColor(hex(t.muted)).text(str(b.dates), M + CW - dw, y + 1.5, { width: dw + 2, lineBreak: false });
+        pdf.x = M; pdf.y = yAfter;
+        if (b.subtitle) pdf.font("SansI").fontSize(10).fillColor(hex(t.muted)).text(str(b.subtitle), M, pdf.y + 1, { width: CW });
+        pdf.moveDown(0.4);
       } else if (b.type === "bullets") {
         pdf.font("Sans").fontSize(10.5).fillColor(hex(t.ink));
         for (const i of b.items || []) {
+          const l = splitLabel(i);
           const y = pdf.y, h = pdf.heightOfString(str(i), { width: CW - 16, lineGap: 3 });
           if (y + h > bottom()) pdf.addPage();
           const y2 = pdf.y;
           pdf.circle(M + 4, y2 + 6, 2).fill(hex(t.accent));
-          pdf.fillColor(hex(t.ink)).text(str(i), M + 16, y2, { width: CW - 16, lineGap: 3 });
+          pdf.fillColor(hex(t.ink));
+          if (l) pdf.font("SansB").text(l[0], M + 16, y2, { width: CW - 16, lineGap: 3, continued: true }).font("Sans").text(l[1], { lineGap: 3 });
+          else pdf.font("Sans").text(str(i), M + 16, y2, { width: CW - 16, lineGap: 3 });
           pdf.moveDown(0.3);
         }
         pdf.moveDown(0.3);

@@ -360,6 +360,14 @@ async function openPreview(id, j, opener) {
   const title = document.createElement("h1"); title.textContent = data.title; paper.append(edit(title));
   for (const b of data.blocks || []) {
     if (b.type === "heading") { const h = document.createElement("h2"); h.textContent = b.text; paper.append(edit(h)); }
+    else if (b.type === "entry") {
+      const box = document.createElement("div"); box.className = "pv-entry";
+      const row = document.createElement("div"); row.className = "pv-er";
+      const t1 = document.createElement("span"); t1.className = "t"; t1.textContent = b.title;
+      const d1 = document.createElement("span"); d1.className = "d"; d1.textContent = b.dates;
+      const s1 = document.createElement("div"); s1.className = "s"; s1.textContent = b.subtitle;
+      row.append(edit(t1), edit(d1)); box.append(row, edit(s1)); paper.append(box);
+    }
     else if (b.type === "bullets") { const ul = document.createElement("ul"); for (const i of b.items) { const li = document.createElement("li"); li.textContent = i; ul.append(edit(li)); } paper.append(ul); }
     else if (b.type === "table") {
       const wrap = document.createElement("div"); wrap.className = "pv-tw"; const tb = document.createElement("table");
@@ -375,6 +383,7 @@ async function openPreview(id, j, opener) {
       if (el.tagName === "H1") ttl = t(el);
       else if (el.tagName === "H2") blocks.push({ type: "heading", text: t(el) });
       else if (el.tagName === "UL") blocks.push({ type: "bullets", items: [...el.children].map(t) });
+      else if (el.classList.contains("pv-entry")) blocks.push({ type: "entry", title: t(el.querySelector(".t")), dates: t(el.querySelector(".d")), subtitle: t(el.querySelector(".s")) });
       else if (el.classList.contains("pv-tw")) blocks.push({ type: "table", rows: [...el.querySelectorAll("tr")].map(tr => [...tr.children].map(t)) });
       else blocks.push({ type: "paragraph", text: el.textContent.replace(/\u00a0/g, " ").trim() });
     }
