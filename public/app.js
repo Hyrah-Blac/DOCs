@@ -107,7 +107,7 @@ function show(message, isError) {
     const d = document.createElement("div"); d.className = "working";
     const p = document.createElement("p"); const sp = document.createElement("span"); sp.className = "spin"; sp.setAttribute("aria-hidden", "true");
     const t = document.createElement("span"); t.textContent = message; p.append(sp, t);
-    const bar = document.createElement("div"); bar.className = "bar"; d.append(p, bar); out.append(d);
+    d.append(p); out.append(d);
   }
 }
 const prettySize = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB";
@@ -422,19 +422,35 @@ function resetForm() {
 const CLERK_LOOK = { variables: { colorPrimary: themeVar("--ink"), colorText: themeVar("--ink"), colorBackground: themeVar("--bg"), borderRadius: "0.875rem", fontFamily: "Figtree, system-ui, sans-serif" },
   elements: { userButtonAvatarBox: { backgroundColor: themeVar("--ink"), color: themeVar("--bg") }, avatarBox: { backgroundColor: themeVar("--ink"), color: themeVar("--bg") } } };
 
-const AUTH_LOOK = { ...CLERK_LOOK, variables: { ...CLERK_LOOK.variables, colorBackground: themeVar("--paper"), colorInputBackground: themeVar("--bg"), colorInputText: themeVar("--ink"), borderRadius: "0.875rem", fontSize: "0.875rem" },
-  elements: { rootBox: { width: "100%" }, cardBox: { width: "100%", boxShadow: "none", border: "none", background: "transparent" }, card: { boxShadow: "none", border: "none", background: "transparent", padding: "0", gap: "20px" },
-    header: { display: "none" }, footer: { background: "transparent" }, footerAction: { display: "none" },
-    formButtonPrimary: { borderRadius: "999px", textTransform: "none", letterSpacing: "0", fontSize: "13px", fontWeight: 600, padding: "13px 22px", boxShadow: "none" },
-    socialButtonsBlockButton: { boxShadow: "none", border: "1px solid " + themeVar("--line-strong") }, formFieldInput: { boxShadow: "none" } } };
+const AUTH_INK = "#243b33", AUTH_PAPER = "#fcfbf6", AUTH_BG = "#f5f5ef", AUTH_LINE = "rgba(36,59,51,.15)", AUTH_LINE_STRONG = "rgba(36,59,51,.30)", AUTH_MUTED = "rgba(36,59,51,.76)", AUTH_RING = "0 0 0 3px rgba(36,59,51,.10)";
+const AUTH_LOOK = { ...CLERK_LOOK, layout: { unsafe_disableDevelopmentModeWarnings: true, socialButtonsVariant: "blockButton" },
+  variables: { ...CLERK_LOOK.variables, colorBackground: AUTH_PAPER, colorInputBackground: AUTH_PAPER, colorInputText: AUTH_INK, colorTextSecondary: AUTH_MUTED, borderRadius: "0.75rem", fontSize: "0.875rem" },
+  elements: { rootBox: { width: "100%" }, cardBox: { width: "100%", boxShadow: "none", border: "none", background: "transparent" },
+    card: { boxShadow: "none", border: "none", background: "transparent", padding: "0", gap: "18px" },
+    header: { display: "none" }, footer: { display: "none" }, footerAction: { display: "none" }, lastAuthenticationStrategyBadge: { display: "none" },
+    main: { gap: "18px" }, socialButtonsRoot: { width: "100%" },
+    dividerLine: { background: AUTH_LINE }, dividerText: { color: AUTH_MUTED, fontSize: "12px" },
+    formFieldLabel: { fontSize: "12px", fontWeight: 550, color: AUTH_INK, letterSpacing: "0" },
+    formFieldInput: { height: "44px", boxShadow: "none", borderRadius: "12px", border: "1px solid " + AUTH_LINE_STRONG, "&:focus": { borderColor: AUTH_INK, boxShadow: AUTH_RING, outline: "none" }, "&:focus-visible": { outline: "none" } },
+    formButtonPrimary: { height: "44px", borderRadius: "999px", textTransform: "none", letterSpacing: "0", fontSize: "13px", fontWeight: 600, boxShadow: "none", backgroundImage: "none", backgroundColor: AUTH_INK, "&:hover": { backgroundColor: AUTH_INK, opacity: 0.92 } },
+    buttonArrowIcon: { display: "none" },
+    socialButtonsBlockButton: { height: "44px", borderRadius: "12px", boxShadow: "none", backgroundColor: AUTH_PAPER, border: "1px solid " + AUTH_LINE_STRONG, "&:hover": { backgroundColor: AUTH_BG } },
+    socialButtonsBlockButtonText: { fontSize: "13px", fontWeight: 550 },
+    formFieldAction: { fontSize: "12px" }, identityPreview: { borderRadius: "12px" }, alert: { borderRadius: "12px" } } };
 
-// Account: a plain initial in a green circle with a small menu (manage account, sign out)
+// Account: a minimal silhouette avatar (see premium.css) with a small menu (manage account, sign out)
 function mountAccount() {
   const box = $("#acct"), u = Clerk.user;
   const initial = ((u && (u.firstName || (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress))) || "?").trim().charAt(0).toUpperCase();
   box.innerHTML = "";
   const btn = document.createElement("button");
-  btn.type = "button"; btn.className = "avatar"; btn.textContent = initial;
+  btn.type = "button"; btn.className = "avatar";
+  btn.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="15" r="6.6"/><path d="M7.5 41v-3.2C7.5 31 12.6 26.4 20 26.4S32.5 31 32.5 37.8V41z"/></svg>';
+  // A stable hash of who they are picks a subtle tone and gradient angle, so each person's avatar is slightly their own
+  const seed = String((u && (u.id || (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress) || u.firstName)) || initial);
+  let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  btn.dataset.tone = String(h % 5);
+  btn.style.setProperty("--a0", (120 + ((h >>> 3) % 70)) + "deg");
   btn.setAttribute("aria-label", "Account menu"); btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", "false");
   const menu = document.createElement("div");
   menu.className = "acct-menu hide"; menu.setAttribute("role", "menu");

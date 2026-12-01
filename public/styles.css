@@ -32,9 +32,8 @@ a{color:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:0 28px}
 
 /* Actions */
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 25px;border:1px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--paper);font:600 13px/1 var(--sans);letter-spacing:.005em;text-decoration:none;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s,transform .2s,opacity .2s}
-.btn:hover:not(:disabled){background:transparent;color:var(--ink);transform:translateY(-1px)}
-.btn:active:not(:disabled){transform:translateY(0)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 25px;border:1px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--paper);font:600 13px/1 var(--sans);letter-spacing:.005em;text-decoration:none;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s,opacity .2s}
+.btn:hover:not(:disabled){background:transparent;color:var(--ink)}
 .btn:disabled{opacity:.45;pointer-events:none}
 .btn.sm{min-height:40px;padding:0 19px;font-size:12px}
 .btn.lg{min-height:52px;padding:0 28px;font-size:14px}
@@ -45,8 +44,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 /* Navigation */
 .nav{position:fixed;top:0;left:0;right:0;z-index:30;background:transparent;border-bottom:1px solid transparent;transition:background-color .25s,border-color .25s,backdrop-filter .25s}
 .nav.scrolled{background:rgb(245 245 239/.91);border-bottom-color:var(--line);backdrop-filter:blur(14px)}
-.nav-in{max-width:1300px;margin:0 auto;padding:22px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;transition:padding .25s}
-.nav.scrolled .nav-in{padding-top:14px;padding-bottom:14px}
+.nav-in{max-width:1300px;margin:0 auto;padding:22px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .brand{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:.34em;text-decoration:none;color:var(--ink);font:500 20px/1 var(--serif);letter-spacing:-.045em}
 .brand span{display:inline;margin:0}
 .brand .b-tag{grid-column:1/-1;margin:7px 0 0;font:600 8px/1 var(--sans);letter-spacing:.19em;text-transform:uppercase;color:var(--muted)}
@@ -154,7 +152,6 @@ textarea:focus,select:focus,input[type=number]:focus{outline:none;border-color:v
 .working{display:flex;flex-direction:column;gap:13px;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
 .working p{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:550}
 .spin{width:18px;height:18px;border-radius:50%;border:2px solid rgb(var(--ink-rgb)/.2);border-top-color:var(--ink);animation:spin .8s linear infinite}
-.bar{height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,rgb(var(--ink-rgb)/.4),transparent) 200% 0/200% 100% no-repeat,var(--line);animation:shimmer 1.6s linear infinite}
 .err,.hint.err{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line-strong);border-left:3px solid var(--ink);border-radius:10px;background:var(--soft);font-size:13px;line-height:1.5;color:var(--ink)}
 .hint.err{display:inline-flex}
 .err svg{flex:none;margin-top:2px;width:20px;height:20px}
@@ -166,7 +163,6 @@ textarea:focus,select:focus,input[type=number]:focus{outline:none;border-color:v
 .done p:not(.spec){max-width:48ch;margin-top:10px;color:var(--muted);font-size:14px}
 .done .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:24px}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes shimmer{from{background-position:200% 0,0 0}to{background-position:-200% 0,0 0}}
 
 /* Request history */
 #histBox{margin-top:40px;padding-top:22px;border-top:1px solid var(--line)}
@@ -241,8 +237,7 @@ textarea:focus,select:focus,input[type=number]:focus{outline:none;border-color:v
 @media(max-width:720px){
   html{scroll-padding-top:72px}
   .nav-in{padding:16px 20px}
-  .nav.scrolled .nav-in{padding-top:12px;padding-bottom:12px}
-  .brand{font-size:19px}
+    .brand{font-size:19px}
   .toplink{display:none}
   .nav-right{gap:10px}
   .hero{padding:112px 0 52px}

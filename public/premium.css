@@ -108,8 +108,8 @@ textarea,select,input[type=number]{font-size:12px;padding:10px 12px;border-radiu
 
 /* WhatsApp button: fixed bottom-right, respects the phone's safe area */
 /* WhatsApp: a round icon button, fixed bottom-right */
-.wa{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:60;display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;padding:0;border:1px solid var(--ink);border-radius:50%;background:var(--ink);color:var(--paper);box-shadow:0 12px 28px -14px rgb(36 59 51/.5);transition:background-color .2s,color .2s,transform .2s}
-.wa:hover{background:transparent;color:var(--ink);transform:translateY(-2px)}
+.wa{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:60;display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;padding:0;border:1px solid var(--ink);border-radius:50%;background:var(--ink);color:var(--paper);box-shadow:0 12px 28px -14px rgb(36 59 51/.5);transition:background-color .2s,color .2s}
+.wa:hover{background:transparent;color:var(--ink)}
 .wa:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .wa[hidden]{display:none}
 .wa-ic{width:24px;height:24px;display:block}
@@ -355,3 +355,40 @@ main #out{margin-top:18px}
   main .done{padding:22px 16px}
 }
 main .done .btn:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;box-shadow:none}
+/* Sign-in polish: calmer headings, no Clerk chrome */
+.art-title,.ct-center{word-spacing:.12em;letter-spacing:-.03em}
+.ct-center{margin-bottom:6px}
+#auth-box{margin-top:14px}
+#auth-box .cl-lastAuthenticationStrategyBadge,#auth-box .cl-footer{display:none!important}
+#auth-box .cl-socialButtonsBlockButton,#auth-box .cl-formButtonPrimary{box-shadow:none!important}
+#auth-box .cl-socialButtonsBlockButton::after,#auth-box .cl-formButtonPrimary::after{display:none!important}
+.auth-tabs button{letter-spacing:0}
+.art-title{max-width:12ch}
+
+/* Keep the site-wide focus outline out of Clerk's form; inputs get a soft ring instead */
+#auth-box :focus-visible{outline:none!important}
+#auth-box .cl-formFieldInput:focus{border-color:#243b33!important;box-shadow:0 0 0 3px rgba(36,59,51,.10)!important}
+#auth-box .cl-formButtonPrimary:focus-visible,#auth-box .cl-socialButtonsBlockButton:focus-visible{box-shadow:0 0 0 3px rgba(36,59,51,.18)!important}
+
+/* Avatar: minimal brand-style profile. Soft gradient disc, hairline inner ring, crisp initial.
+   Tone and gradient angle vary subtly per person (set from app.js). */
+#acct .avatar{
+  --c1:#243b33;--c2:#3d6154;
+  position:relative;overflow:hidden;width:40px;height:40px;min-width:40px;
+  background:linear-gradient(var(--a0,145deg),var(--c2) 0%,var(--c1) 100%);
+  color:var(--paper);
+  font:600 15px/1 var(--sans);letter-spacing:.02em;
+  box-shadow:inset 0 0 0 1px rgb(255 255 255/.14),inset 0 1px 0 rgb(255 255 255/.22),0 1px 2px rgb(36 59 51/.25),0 6px 14px -8px rgb(36 59 51/.55);
+  transition:box-shadow .2s;
+}
+#acct .avatar[data-tone="1"]{--c1:#22393a;--c2:#3f6666}
+#acct .avatar[data-tone="2"]{--c1:#2a3b25;--c2:#52703f}
+#acct .avatar[data-tone="3"]{--c1:#1f3830;--c2:#3a6b58}
+#acct .avatar svg{display:block;width:100%;height:100%;fill:rgb(255 255 255/.32);pointer-events:none;transition:fill .25s}
+#acct .avatar:hover svg{fill:rgb(255 255 255/.42)}
+/* light variant, like the pale grey in the reference */
+#acct .avatar[data-tone="4"]{--c1:#c6d1be;--c2:#e4eadd;color:var(--ink);box-shadow:inset 0 0 0 1px rgb(36 59 51/.14),0 1px 2px rgb(36 59 51/.14),0 6px 14px -8px rgb(36 59 51/.35)}
+#acct .avatar[data-tone="4"] svg{fill:rgb(36 59 51/.34)}
+#acct .avatar[data-tone="4"]:hover svg{fill:rgb(36 59 51/.44)}
+#acct .avatar::before,#acct .avatar::after{content:none}
+#acct .avatar:hover{opacity:1;box-shadow:inset 0 0 0 1px rgb(255 255 255/.2),inset 0 1px 0 rgb(255 255 255/.28),0 1px 2px rgb(36 59 51/.25),0 10px 18px -8px rgb(36 59 51/.6)}
