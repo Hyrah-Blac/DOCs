@@ -392,3 +392,69 @@ main .done .btn:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;
 #acct .avatar[data-tone="4"]:hover svg{fill:rgb(36 59 51/.44)}
 #acct .avatar::before,#acct .avatar::after{content:none}
 #acct .avatar:hover{opacity:1;box-shadow:inset 0 0 0 1px rgb(255 255 255/.2),inset 0 1px 0 rgb(255 255 255/.28),0 1px 2px rgb(36 59 51/.25),0 10px 18px -8px rgb(36 59 51/.6)}
+
+/* Confirm dialog: quiet paper card, soft blurred backdrop, one clear action */
+dialog.cf{width:min(392px,calc(100vw - 32px));margin:auto;padding:30px 26px 22px;border:0;border-radius:22px;background:var(--paper);color:var(--ink);text-align:center;overflow:visible;box-shadow:0 0 0 1px rgb(36 59 51/.07),0 44px 90px -26px rgb(15 40 35/.5),0 12px 26px -14px rgb(15 40 35/.28);animation:cf-in .24s cubic-bezier(.2,.8,.2,1)}
+dialog.cf::backdrop{background:rgb(20 32 28/.34);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);animation:cf-fade .24s ease-out}
+dialog.cf.out{animation:cf-out .13s ease-in forwards}
+dialog.cf.out::backdrop{animation:cf-fade-out .13s ease-in forwards}
+dialog.cf .cf-ic{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 16px;border-radius:50%;background:var(--sage-soft);color:var(--ink)}
+dialog.cf.danger .cf-ic{background:#f6e7e3;color:#9c3a2e}
+dialog.cf .cf-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+dialog.cf .cf-title{font-size:22px;line-height:1.15;letter-spacing:-.035em;margin:0 0 8px}
+dialog.cf .cf-body{margin:0 auto 24px;max-width:31ch;font-size:13.5px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+dialog.cf .cf-row{display:flex;gap:10px}
+dialog.cf .cf-btn{flex:1 1 0;min-height:42px;padding:0 16px;border-radius:999px;font:600 12.5px/1 var(--sans);letter-spacing:.01em;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,transform .18s}
+dialog.cf .cf-btn:active{transform:scale(.98)}
+dialog.cf .cf-btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+dialog.cf .cf-no{background:transparent;color:var(--ink);border:1px solid var(--line-strong)}
+dialog.cf .cf-no:hover{background:var(--soft);border-color:var(--ink)}
+dialog.cf .cf-yes{background:var(--ink);color:var(--paper);border:1px solid var(--ink)}
+dialog.cf .cf-yes:hover{background:#1a2d27;box-shadow:0 8px 18px -10px rgb(36 59 51/.7)}
+dialog.cf.danger .cf-yes{background:#9c3a2e;border-color:#9c3a2e}
+dialog.cf.danger .cf-yes:hover{background:#852f25;border-color:#852f25;box-shadow:0 8px 18px -10px rgb(156 58 46/.7)}
+dialog.cf.danger .cf-btn:focus-visible{outline-color:#9c3a2e}
+@keyframes cf-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes cf-out{to{opacity:0;transform:translateY(4px) scale(.98)}}
+@keyframes cf-fade{from{opacity:0}to{opacity:1}}
+@keyframes cf-fade-out{to{opacity:0}}
+@media (max-width:420px){dialog.cf .cf-row{flex-direction:column-reverse}}
+
+/* Custom selects: segmented control for short lists, paper menu for longer ones */
+.sx{position:relative}
+.sx-seg{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--soft);box-shadow:inset 0 0 0 1px rgb(36 59 51/.08)}
+.sx-opt{flex:1 1 0;min-width:0;min-height:34px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:600 12px/1 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background-color .2s,color .2s,box-shadow .2s}
+.sx-opt:hover{color:var(--ink)}
+.sx-opt.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgb(36 59 51/.16),0 5px 12px -7px rgb(36 59 51/.4)}
+.sx-opt:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.sx-trig{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:0 13px;border:1px solid rgb(36 59 51/.14);border-radius:10px;background:transparent;color:var(--ink);font:500 13px/1 var(--sans);text-align:left;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.sx-trig:hover{border-color:rgb(36 59 51/.34)}
+.sx-trig:focus-visible,.sx.open .sx-trig{outline:none;border-color:rgb(36 59 51/.7);box-shadow:0 0 0 3px rgb(36 59 51/.06)}
+.sx-val{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-chev{display:block;flex:none;width:14px;height:14px;font-style:normal;color:var(--muted);transition:transform .2s}
+.sx-chev svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sx.open .sx-chev{transform:rotate(180deg)}
+.sx-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;border-radius:14px;background:var(--paper);box-shadow:0 0 0 1px rgb(36 59 51/.08),0 26px 50px -18px rgb(15 40 35/.38),0 8px 18px -10px rgb(15 40 35/.2);transform-origin:top center;animation:sx-in .16s cubic-bezier(.2,.8,.2,1)}
+.sx-list[hidden]{display:none}
+.sx.up .sx-list{top:auto;bottom:calc(100% + 6px);transform-origin:bottom center}
+.sx-item{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:0 10px;border-radius:9px;color:var(--ink);font:500 13px/1 var(--sans);cursor:pointer}
+.sx-item.act{background:var(--sage-soft)}
+.sx-item.on{font-weight:600}
+.sx-tick{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.sx-item.on .sx-tick{opacity:1}
+@keyframes sx-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+
+/* Checkbox */
+.check input{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:18px;height:18px;margin-top:3px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper);cursor:pointer;transition:background-color .18s,border-color .18s}
+.check input::after{content:"";position:absolute;left:5px;top:1.5px;width:4px;height:8px;border:solid var(--paper);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) scale(0);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.check input:checked{background:var(--ink);border-color:var(--ink)}
+.check input:checked::after{transform:rotate(45deg) scale(1)}
+.check:hover input:not(:checked){border-color:var(--ink)}
+.check input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* Number field without the browser spinner */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+
+/* Slim scrollbars */
+*{scrollbar-width:thin;scrollbar-color:rgb(36 59 51/.28) transparent}

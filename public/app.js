@@ -401,11 +401,19 @@ async function openPreview(id, j, opener) {
     } catch (e) { save.disabled = false; save.textContent = "Save changes"; hint.textContent = e.message; return false; }
   }
   dlg.append(bar, paper); document.body.append(dlg);
-  const done = () => { if (dirty && !confirm("Close without saving your changes?")) return; dlg.close(); };
+  let asking = false;
+  const done = async () => {
+    if (dirty) {
+      if (asking) return; asking = true;
+      const ok = await askConfirm({ title: "Discard your changes?", body: "You have edits that haven\u2019t been saved yet.", confirm: "Discard", cancel: "Keep editing", tone: "ink" });
+      asking = false; if (!ok) return;
+    }
+    dlg.close();
+  };
   close.addEventListener("click", done);
   save.addEventListener("click", saveEdits);
   get.addEventListener("click", async () => { if (await saveEdits()) download(id, j); });
-  dlg.addEventListener("cancel", e => { if (dirty && !confirm("Close without saving your changes?")) e.preventDefault(); });
+  dlg.addEventListener("cancel", e => { if (dirty) { e.preventDefault(); done(); } });
   dlg.addEventListener("click", e => { if (e.target === dlg) done(); });
   dlg.addEventListener("close", () => { dlg.remove(); opener?.focus(); });
   dlg.showModal(); close.focus();
@@ -701,6 +709,136 @@ if (waBtn) {
 
 // ---------- share and library ----------
 const say = (el, text, bad) => { el.textContent = text; el.classList.toggle("err", !!bad); };
+
+// ---------- confirm dialog (replaces the browser's native prompt) ----------
+// askConfirm({ title, body, confirm, cancel, tone }) -> Promise<boolean>. Built on <dialog>, so Esc, focus trapping and
+// the backdrop come for free. Cancel is focused first, so a stray Enter never deletes anything. Text is set with textContent.
+const CF_ICONS = {
+  danger: '<path d="M4 7h16M9.5 11v6M14.5 11v6M6 7l.9 11.2A2 2 0 0 0 8.9 20h6.2a2 2 0 0 0 2-1.8L18 7M9 7V4.5h6V7"/>',
+  ink: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2M12 16.3h.01"/>',
+};
+function askConfirm({ title, body, confirm = "Confirm", cancel = "Cancel", tone = "danger" }) {
+  return new Promise(resolve => {
+    const opener = document.activeElement;
+    const make = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
+    const dlg = make("dialog", "cf " + tone);
+    dlg.setAttribute("aria-labelledby", "cfTitle"); dlg.setAttribute("aria-describedby", "cfBody");
+    const ic = make("span", "cf-ic"); ic.setAttribute("aria-hidden", "true");
+    ic.innerHTML = '<svg viewBox="0 0 24 24">' + (CF_ICONS[tone] || CF_ICONS.ink) + "</svg>";
+    const h = make("h2", "cf-title", title); h.id = "cfTitle";
+    const p = make("p", "cf-body", body); p.id = "cfBody";
+    const row = make("div", "cf-row");
+    const no = make("button", "cf-btn cf-no", cancel); no.type = "button";
+    const yes = make("button", "cf-btn cf-yes", confirm); yes.type = "button";
+    row.append(no, yes); dlg.append(ic, h, p, row); document.body.append(dlg);
+    let result = false, closing = false;
+    const finish = v => {
+      if (closing) return; closing = true; result = v;
+      dlg.classList.add("out"); setTimeout(() => dlg.close(), 130);
+    };
+    no.addEventListener("click", () => finish(false));
+    yes.addEventListener("click", () => finish(true));
+    dlg.addEventListener("cancel", e => { e.preventDefault(); finish(false); });
+    dlg.addEventListener("click", e => { if (e.target === dlg) finish(false); });
+    dlg.addEventListener("close", () => { dlg.remove(); if (opener && opener.isConnected) opener.focus(); resolve(result); });
+    dlg.showModal(); no.focus();
+  });
+}
+
+// ---------- custom selects ----------
+// The native <select> stays in the page, hidden, as the source of truth (so .value, change events and draft restore keep working).
+// Three options or fewer become a segmented control; longer lists become a paper-style menu.
+const SEL_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+const SX_TICK = '<svg class="sx-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const SX_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>';
+function enhanceSelect(sel) {
+  const opts = [...sel.options].map(o => ({ value: o.value, label: o.textContent.trim() }));
+  const name = (sel.closest("label")?.querySelector(":scope > span")?.textContent || "").trim();
+  const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const segmented = opts.length <= 3;
+  const wrap = make("div", "sx " + (segmented ? "sx-seg" : "sx-menu"));
+  sel.classList.add("sr"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  sel.after(wrap);
+  let render = () => {};
+  const pick = v => { SEL_VALUE.set.call(sel, v); render(); sel.dispatchEvent(new Event("change", { bubbles: true })); };
+  Object.defineProperty(sel, "value", { configurable: true, get() { return SEL_VALUE.get.call(this); }, set(v) { SEL_VALUE.set.call(this, v); render(); } });
+
+  if (segmented) {
+    wrap.setAttribute("role", "radiogroup"); if (name) wrap.setAttribute("aria-label", name);
+    const btns = opts.map(o => { const b = make("button", "sx-opt", o.label); b.type = "button"; b.setAttribute("role", "radio"); b.dataset.v = o.value; return b; });
+    wrap.append(...btns);
+    render = () => {
+      let any = false;
+      for (const b of btns) { const on = b.dataset.v === sel.value; any = any || on; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
+      if (!any) btns[0].tabIndex = 0;
+    };
+    btns.forEach((b, i) => {
+      b.addEventListener("click", () => { if (b.dataset.v !== sel.value) pick(b.dataset.v); });
+      b.addEventListener("keydown", e => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return; e.preventDefault();
+        const n = btns[(i + step + btns.length) % btns.length]; pick(n.dataset.v); n.focus();
+      });
+    });
+    sel.addEventListener("focus", () => (btns.find(b => b.tabIndex === 0) || btns[0]).focus());
+  } else {
+    const uid = "sx-" + sel.id;
+    const trig = make("button", "sx-trig"); trig.type = "button";
+    trig.setAttribute("role", "combobox"); trig.setAttribute("aria-haspopup", "listbox"); trig.setAttribute("aria-expanded", "false"); trig.setAttribute("aria-controls", uid);
+    if (name) trig.setAttribute("aria-label", name);
+    const val = make("i", "sx-val"), chev = make("i", "sx-chev"); chev.innerHTML = SX_CHEV; chev.setAttribute("aria-hidden", "true");
+    trig.append(val, chev);
+    const list = make("ul", "sx-list"); list.id = uid; list.setAttribute("role", "listbox"); list.hidden = true;
+    const items = opts.map((o, i) => {
+      const li = make("li", "sx-item"); li.id = uid + "-" + i; li.setAttribute("role", "option"); li.append(document.createTextNode(o.label));
+      li.insertAdjacentHTML("beforeend", SX_TICK); return li;
+    });
+    list.append(...items); wrap.append(trig, list);
+    let active = -1;
+    const current = () => Math.max(0, opts.findIndex(o => o.value === sel.value));
+    render = () => {
+      const c = current(); val.textContent = opts[c].label;
+      items.forEach((li, i) => { li.classList.toggle("on", i === c); li.setAttribute("aria-selected", String(i === c)); });
+    };
+    const setActive = i => {
+      active = i; items.forEach((li, j) => li.classList.toggle("act", j === i));
+      if (items[i]) { trig.setAttribute("aria-activedescendant", items[i].id); items[i].scrollIntoView({ block: "nearest" }); }
+      else trig.removeAttribute("aria-activedescendant");
+    };
+    const isOpen = () => !list.hidden;
+    const open = () => {
+      if (isOpen()) return; list.hidden = false; wrap.classList.add("open"); trig.setAttribute("aria-expanded", "true");
+      const r = trig.getBoundingClientRect(), need = list.offsetHeight + 12;
+      wrap.classList.toggle("up", innerHeight - r.bottom < need && r.top > need);
+      setActive(current());
+    };
+    const close = () => { if (!isOpen()) return; list.hidden = true; wrap.classList.remove("open", "up"); trig.setAttribute("aria-expanded", "false"); setActive(-1); };
+    const choose = i => { if (opts[i].value !== sel.value) pick(opts[i].value); close(); trig.focus(); };
+    trig.addEventListener("click", () => (isOpen() ? close() : open()));
+    trig.addEventListener("blur", close);
+    trig.addEventListener("keydown", e => {
+      const k = e.key;
+      if (k === "ArrowDown" || k === "ArrowUp") {
+        e.preventDefault(); if (!isOpen()) return open();
+        setActive((active + (k === "ArrowDown" ? 1 : -1) + items.length) % items.length);
+      } else if (k === "Home" || k === "End") {
+        if (!isOpen()) return; e.preventDefault(); setActive(k === "Home" ? 0 : items.length - 1);
+      } else if (k === "Enter" || k === " ") {
+        e.preventDefault(); if (isOpen()) choose(active < 0 ? current() : active); else open();
+      } else if (k === "Escape") {
+        if (isOpen()) { e.preventDefault(); e.stopPropagation(); close(); }
+      } else if (k === "Tab") close();
+    });
+    items.forEach((li, i) => {
+      li.addEventListener("pointerdown", e => e.preventDefault()); // keep focus on the trigger
+      li.addEventListener("mousemove", () => { if (active !== i) setActive(i); });
+      li.addEventListener("click", () => choose(i));
+    });
+    sel.addEventListener("focus", () => trig.focus());
+  }
+  render();
+}
+document.querySelectorAll(".fld select").forEach(enhanceSelect);
 const fileName = j => (j.title || "document").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + "." + j.ext;
 const canShareFiles = () => !!navigator.canShare && navigator.canShare({ files: [new File([""], "document.pdf", { type: "application/pdf" })] });
 async function shareFile(id, j) {
@@ -750,7 +888,7 @@ async function libDownload(it) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function libDelete(it) {
-  if (!confirm("Delete “" + (it.title || "this file") + "”? This can’t be undone.")) return;
+  if (!(await askConfirm({ title: "Delete this file?", body: "“" + (it.title || "This file") + "” will be removed from your library for good.", confirm: "Delete file", cancel: "Keep it" }))) return;
   const r = await api("/api/library/" + it.id, { method: "DELETE" });
   if (!r.ok) say($("#libEmpty"), "That file couldn’t be deleted. Please try again.", true);
   loadLibrary();
@@ -758,7 +896,7 @@ async function libDelete(it) {
 
 // Delete everything
 $("#delAll").addEventListener("click", async () => {
-  if (!confirm("Delete your library and history? This can’t be undone.")) return;
+  if (!(await askConfirm({ title: "Delete all your data?", body: "Your library and request history will be permanently removed. This can’t be undone.", confirm: "Delete everything", cancel: "Keep my data" }))) return;
   const r = await api("/api/me/data", { method: "DELETE" });
   if (!r.ok) return say($("#delMsg"), "Your data couldn’t be deleted. Please try again.", true);
   say($("#delMsg"), "All your data has been deleted.", false);
