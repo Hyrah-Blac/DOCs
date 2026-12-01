@@ -90,9 +90,14 @@ function pick(e) {
   $("#out").innerHTML = "";
   tick();
   // take the customer straight to the next step instead of leaving them to scroll
+  // only scroll when the next step is well below the fold, so the task list stays put on large screens
   const next = $(sign ? "#signForm" : "#imgForm");
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  requestAnimationFrame(() => next.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }));
+  requestAnimationFrame(() => {
+    if (next.getBoundingClientRect().top > window.innerHeight * 0.5) {
+      next.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    }
+  });
 }
 
 // ---------- messages ----------

@@ -458,3 +458,32 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 /* Slim scrollbars */
 *{scrollbar-width:thin;scrollbar-color:rgb(36 59 51/.28) transparent}
+/* ===================================================================================
+   FILE TYPE STEP: premium pass
+   Overrides the earlier file-type rules above. Later declarations win.
+   ===================================================================================== */
+
+/* Labels sit on the site type scale (were 9px, the smallest text on the page) */
+#imgForm .fmt-seg label.opt small{font-size:var(--t-micro);letter-spacing:.08em;text-transform:uppercase}
+
+/* Icons rest in muted ink; each file type keeps its colour only once selected */
+#imgForm .fmt-seg .fmt-ic{--c:rgb(var(--ink-rgb)/.5)}
+#imgForm .fmt-seg label.opt:has(input:checked) .fmt-ic.w{--c:#1F6FBF}
+#imgForm .fmt-seg label.opt:has(input:checked) .fmt-ic.p{--c:#E23744}
+#imgForm .fmt-seg label.opt:has(input:checked) .fmt-ic.x{--c:#1E9E5A}
+
+/* Selected card: sage fill from the palette instead of a heavy ink border */
+#imgForm .fmt-seg label.opt:has(input:checked){background:var(--sage-soft);border-color:var(--sage);box-shadow:none}
+#imgForm .fmt-seg label.opt:has(input:checked)::after{top:50%;right:10px;transform:translateY(-50%)}
+
+/* Panels ease in instead of snapping when a task is chosen */
+@keyframes panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#imgForm:not(.hide),#signForm:not(.hide){animation:panel-in .32s cubic-bezier(.2,.7,.2,1) both}
+
+/* Phones: stacked tiles with bigger tap targets */
+@media (max-width:720px){
+  #imgForm .fmt-seg label.opt{flex-direction:column;justify-content:center;text-align:center;min-height:92px;padding:14px 8px}
+  #imgForm .fmt-seg label.opt > span{align-items:center}
+  #imgForm .fmt-seg label.opt b{white-space:normal}
+  #imgForm .fmt-seg label.opt:has(input:checked)::after{top:8px;right:8px;transform:none}
+}
