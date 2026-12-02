@@ -23,7 +23,7 @@ const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}<
 
 // ---------- task list ----------
 const TASKS = [
-  ["From a picture", [
+  ["From your files", [
     ["clean", "Clean copy of my document", "Every word, neatly laid out"],
     ["summary", "Short summary", "The key points on one page"],
     ["report", "Professional report", "Title, findings and next steps"],
@@ -43,10 +43,30 @@ const TASKS = [
 ];
 const HINT = {
   translate: "Which language? For example: English",
+  cv: "Applying for a specific job? Paste the job description here, and add any details missing from your files",
   advice: "Tell us about your business and what you need help with",
   custom: "Describe exactly what you want",
 };
-const OPTIONAL_PICTURE = ["advice", "custom"];
+// Whether a task needs files: "notes" = files are optional and the notes box is required; "either" = a file or typed notes is enough.
+// Tasks not listed need at least one file.
+const FILES_OPTIONAL = { advice: "notes", custom: "notes", letter: "either", cv: "either", marketing: "either", translate: "either" };
+// Shown when no file is added and the notes box carries the content, so the box says what to type.
+const NOTES_TITLE = { cv: "Your details", letter: "What should the letter say?", marketing: "About your product or business", translate: "Text and language" };
+const HINT_NOFILES = {
+  cv: "Type your details: name, contact details, work history with dates, education and skills. Applying for a specific job? Paste the job description too.",
+  letter: "Say who the letter is to and what it is about. Include your own details, and any dates or amounts it should mention.",
+  marketing: "Describe your product or business: what it is, who it is for, and how people can buy or get in touch.",
+  translate: "Paste the text to translate, and say which language. For example: Translate into French: …",
+};
+// Word, Excel, text and HTML files are read as text on the server; pictures and PDFs are read by the AI directly.
+const FILE_HINT = "PDF, Word (.docx), Excel (.xlsx), text (.txt, .md, .csv), HTML, PNG, JPG or WebP";
+const PIC_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain", "text/markdown", "text/csv", "text/tab-separated-values", "text/html"];
+// Browsers often report no type, or the wrong one, for .md, .csv and .docx files, so the extension counts too. The server checks the real bytes either way.
+const PIC_EXT = /\.(png|jpe?g|webp|pdf|docx|xlsx|txt|md|markdown|csv|tsv|html?)$/i;
+const OLD_FORMAT = /\.(doc|xls|rtf|odt|ods|pages|numbers|ppt|pptx)$/i;
+const isImage = f => String(f.type).startsWith("image/");
+// Only pictures and PDFs are sent to the AI as files, and only they count toward the size total (the server counts them the same way).
+const isHeavy = f => isImage(f) || f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 const LABEL = {};
 const FORMAT_NAME = { docx: "Word document", pdf: "PDF", xlsx: "Excel spreadsheet" };
 const EXT_NAME = { docx: "Word document", pdf: "PDF", xlsx: "Excel spreadsheet", zip: "ZIP file" };
@@ -70,7 +90,15 @@ for (const [group, items] of TASKS) {
 
 // ---------- summary and form state ----------
 const fmtValue = () => document.querySelector("input[name=f]:checked").value;
-function tick() {}
+// Keeps step 3 and 4's titles and hints in line with the task and with whether a file has been added yet.
+function tick() {
+  if (!state.task || state.task === "sign") return;
+  const need = FILES_OPTIONAL[state.task], has = state.files.length > 0;
+  $("#picT").innerHTML = '<span class="num">3</span>' + (need ? "Your files (optional)" : "Your files");
+  const noFiles = need === "either" && !has;
+  $("#notesT").innerHTML = '<span class="num">4</span>' + (need === "notes" ? "Tell us more" : noFiles ? NOTES_TITLE[state.task] : HINT[state.task] ? "One more thing" : "Anything else? (optional)");
+  $("#notes").placeholder = noFiles ? HINT_NOFILES[state.task] : HINT[state.task] || "For example: keep it formal, it’s for my landlord";
+}
 document.querySelectorAll("input[name=f]").forEach(r => r.addEventListener("change", tick));
 
 function pick(e) {
@@ -81,10 +109,6 @@ function pick(e) {
   $("#go").classList.remove("hide");
   if (!sign) {
     document.querySelector(`input[name=f][value=${e.target.dataset.fmt || "docx"}]`).checked = true;
-    const optional = OPTIONAL_PICTURE.includes(state.task);
-    $("#picT").innerHTML = '<span class="num">3</span>' + (optional ? "Your files (optional)" : "Your files");
-    $("#notesT").innerHTML = '<span class="num">4</span>' + (optional ? "Tell us more" : HINT[state.task] ? "One more thing" : "Anything else? (optional)");
-    $("#notes").placeholder = HINT[state.task] || "For example: keep it formal, it’s for my landlord";
   }
   $("#go").textContent = sign ? "Sign my documents" : "Generate document";
   $("#out").innerHTML = "";
@@ -102,7 +126,11 @@ function pick(e) {
 
 // ---------- messages ----------
 function show(message, isError) {
-  const out = $("#out"); out.innerHTML = "";
+  const out = $("#out");
+  // While a job runs, update the existing progress box instead of rebuilding it, so the spinner and bar never restart
+  const live = !isError && out.firstElementChild && out.firstElementChild.classList.contains("working") ? out.firstElementChild : null;
+  if (live) { live.querySelector("p > span:last-child").textContent = message; return; }
+  out.innerHTML = "";
   if (isError) {
     const d = document.createElement("div"); d.className = "err"; d.setAttribute("role", "alert");
     const i = document.createElement("span"); i.innerHTML = svg("alert"); i.firstChild.setAttribute("width", "20"); i.firstChild.setAttribute("height", "20");
@@ -150,10 +178,11 @@ function setupDrop(root, input, types, onFile) {
 }
 // Several files in one box: add more at any time, reorder (the AI reads them in this order), remove any.
 const MAX_FILES = 10, pdfThumb = () => "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + themeVar("--ink") + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + ICONS.pdf + "</svg>");
-function setupMulti(root, input, { types, totalMax, onChange }) {
+function setupMulti(root, input, { types, exts, hint, rejectReason, totalMax, onChange }) {
   const list = root.querySelector(".flist"), note = root.querySelector(".fnote");
   let items = []; // { file, url }
   const total = () => items.reduce((n, i) => n + i.file.size, 0);
+  const heavyTotal = () => items.reduce((n, i) => n + (isHeavy(i.file) ? i.file.size : 0), 0); // what is sent to the AI as a file
   const sync = () => { onChange(items.map(i => i.file)); render(); };
   const btn = (text, label, fn, cls, off) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label); if (cls) b.className = cls; b.disabled = !!off; b.addEventListener("click", fn); return b;
@@ -161,7 +190,7 @@ function setupMulti(root, input, { types, totalMax, onChange }) {
   function render() {
     root.classList.toggle("has", items.length > 0);
     list.replaceChildren(...items.map((it, i) => {
-      const li = document.createElement("li"), pdf = it.file.type === "application/pdf";
+      const li = document.createElement("li"), pdf = !it.url; // anything that is not a picture shows the page icon, and cannot be rotated
       const idx = document.createElement("span"); idx.className = "idx"; idx.textContent = String(i + 1);
       const img = document.createElement("img"); img.alt = ""; img.className = "thumb" + (pdf ? " pdf" : ""); img.src = pdf ? pdfThumb() : it.url;
       img.style.transform = "rotate(" + (it.rot || 0) + "deg)";
@@ -183,11 +212,11 @@ function setupMulti(root, input, { types, totalMax, onChange }) {
     const problems = []; let added = 0;
     for (const f of files) {
       if (items.some(i => i.file.name === f.name && i.file.size === f.size && i.file.lastModified === f.lastModified)) continue; // already added
-      if (!types.includes(f.type)) { problems.push("“" + f.name + "” isn’t a supported type."); continue; }
+      if (!(types.includes(f.type) || exts?.test(f.name))) { problems.push(rejectReason?.(f) || "“" + f.name + "” isn’t a supported type. Use " + hint + "."); continue; }
       if (f.size > MAX_BYTES) { problems.push("“" + f.name + "” is " + prettySize(f.size) + ", over the 8 MB limit."); continue; }
       if (items.length >= MAX_FILES) { problems.push("You can add up to " + MAX_FILES + " files at a time."); break; }
-      if (total() + f.size > totalMax) { problems.push("“" + f.name + "” would take the total over " + prettySize(totalMax) + "."); continue; }
-      items.push({ file: f, url: f.type === "application/pdf" ? null : URL.createObjectURL(f), rot: 0 }); added++;
+      if (heavyTotal() + (isHeavy(f) ? f.size : 0) > totalMax) { problems.push("“" + f.name + "” would take your pictures and PDFs over " + prettySize(totalMax) + " in total."); continue; }
+      items.push({ file: f, url: isImage(f) ? URL.createObjectURL(f) : null, rot: 0 }); added++;
     }
     if (added) { sync(); if (!problems.length) $("#out").innerHTML = ""; }
     if (problems.length) show([...new Set(problems)].join(" "), true);
@@ -203,7 +232,7 @@ function setupMulti(root, input, { types, totalMax, onChange }) {
 // upload faster and read more reliably. PDFs and small, unrotated photos are sent as they are.
 const MAX_SIDE = 2200;
 async function shrinkImage(file, rot) {
-  if (file.type === "application/pdf" || typeof createImageBitmap !== "function") return file;
+  if (!isImage(file) || typeof createImageBitmap !== "function") return file; // PDFs, Word, Excel and text files go as they are
   let bm;
   try { bm = await createImageBitmap(file); } catch { return file; }
   const scale = Math.min(1, MAX_SIDE / Math.max(bm.width, bm.height));
@@ -220,8 +249,9 @@ async function shrinkImage(file, rot) {
   if (!blob) return file;
   return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified });
 }
-const picBox = setupMulti($("#dPic"), $("#pic"), { types: ["image/png", "image/jpeg", "image/webp", "application/pdf"], totalMax: 14 * 1024 * 1024, onChange: f => { state.files = f; tick(); saveDraft(); } });
-const docBox = setupMulti($("#dDoc"), $("#doc"), { types: ["application/pdf", "image/png", "image/jpeg"], totalMax: 30 * 1024 * 1024, onChange: f => { state.docs = f; tick(); saveDraft(); } });
+const picBox = setupMulti($("#dPic"), $("#pic"), { types: PIC_TYPES, exts: PIC_EXT, hint: FILE_HINT, totalMax: 14 * 1024 * 1024,
+  rejectReason: f => OLD_FORMAT.test(f.name) ? "“" + f.name + "” is an old or unsupported format. Open it, use Save As to make a .docx, .xlsx or PDF, then add that." : null, onChange: f => { state.files = f; tick(); saveDraft(); } });
+const docBox = setupMulti($("#dDoc"), $("#doc"), { types: ["application/pdf", "image/png", "image/jpeg"], hint: "PDF, PNG or JPG", totalMax: 30 * 1024 * 1024, onChange: f => { state.docs = f; tick(); saveDraft(); } });
 // paste a screenshot or copied picture straight into whichever step is open
 document.addEventListener("paste", e => {
   const fs = [...(e.clipboardData?.files || [])]; if (!fs.length || state.busy) return;
@@ -277,10 +307,11 @@ $("#go").addEventListener("click", async () => {
     fd.append("page", $("#pgn").value || $("#pg").value); fd.append("position", $("#pos").value); fd.append("size", $("#sz").value);
     url = "/api/sign";
   } else {
-    const optional = OPTIONAL_PICTURE.includes(state.task);
-    if (!optional && !state.files.length) return show("Add at least one file first.", true);
-    if (optional && !$("#notes").value.trim()) return show("Tell us what you need in the box.", true);
-    show("Preparing your photos…");
+    const need = FILES_OPTIONAL[state.task], typed = $("#notes").value.trim();
+    if (!need && !state.files.length) return show("Add at least one file first.", true);
+    if (need === "notes" && !typed) return show("Tell us what you need in the box.", true);
+    if (need === "either" && !typed && !state.files.length) return show("Add a file, or type your details in the box.", true);
+    show(state.files.some(isImage) ? "Preparing your photos…" : "Preparing your files…");
     (await picBox.prepared()).forEach(f => fd.append("image", f));
     fd.append("template", state.task); fd.append("format", fmtValue()); fd.append("notes", $("#notes").value);
     url = "/api/jobs";
@@ -432,10 +463,16 @@ function resetForm() {
   tick(); $("#start").scrollIntoView({ behavior: "smooth" });
 }
 
-const CLERK_LOOK = { variables: { colorPrimary: themeVar("--ink"), colorText: themeVar("--ink"), colorBackground: themeVar("--bg"), borderRadius: "0.875rem", fontFamily: "Figtree, system-ui, sans-serif" },
+// Dark mode follows the device. The sign-in form is drawn by Clerk, so it takes its palette from here (read once at load).
+const DARK = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+const CLERK_LOOK = { variables: { colorPrimary: themeVar("--ink"), colorText: themeVar("--ink"), colorBackground: themeVar("--bg"), ...(DARK ? { colorNeutral: themeVar("--ink"), colorTextOnPrimaryBackground: themeVar("--paper"), colorInputBackground: themeVar("--soft"), colorInputText: themeVar("--ink"), colorDanger: themeVar("--danger") } : {}), borderRadius: "0.875rem", fontFamily: "Figtree, system-ui, sans-serif" },
   elements: { userButtonAvatarBox: { backgroundColor: themeVar("--ink"), color: themeVar("--bg") }, avatarBox: { backgroundColor: themeVar("--ink"), color: themeVar("--bg") } } };
 
-const AUTH_INK = "#243b33", AUTH_PAPER = "#fcfbf6", AUTH_BG = "#f5f5ef", AUTH_LINE = "rgba(36,59,51,.15)", AUTH_LINE_STRONG = "rgba(36,59,51,.30)", AUTH_MUTED = "rgba(36,59,51,.76)", AUTH_RING = "0 0 0 3px rgba(36,59,51,.10)";
+const AUTH_INK = DARK ? "#e7eee9" : "#243b33", AUTH_PAPER = DARK ? "#17211d" : "#fcfbf6", AUTH_BG = DARK ? "#1e2b26" : "#f5f5ef",
+  AUTH_LINE = DARK ? "rgba(231,238,233,.15)" : "rgba(36,59,51,.15)", AUTH_LINE_STRONG = DARK ? "rgba(231,238,233,.30)" : "rgba(36,59,51,.30)",
+  AUTH_MUTED = DARK ? "rgba(231,238,233,.76)" : "rgba(36,59,51,.76)", AUTH_RING = DARK ? "0 0 0 3px rgba(231,238,233,.14)" : "0 0 0 3px rgba(36,59,51,.10)";
+// 16px fields on touch screens so iOS Safari never zooms into the sign-in form
+const AUTH_FIELD_SIZE = (typeof matchMedia === "function" && matchMedia("(pointer:coarse)").matches) ? "16px" : "14px";
 const AUTH_LOOK = { ...CLERK_LOOK, layout: { unsafe_disableDevelopmentModeWarnings: true, socialButtonsVariant: "blockButton" },
   variables: { ...CLERK_LOOK.variables, colorBackground: AUTH_PAPER, colorInputBackground: AUTH_PAPER, colorInputText: AUTH_INK, colorTextSecondary: AUTH_MUTED, borderRadius: "0.75rem", fontSize: "0.875rem" },
   elements: { rootBox: { width: "100%" }, cardBox: { width: "100%", boxShadow: "none", border: "none", background: "transparent" },
@@ -444,14 +481,14 @@ const AUTH_LOOK = { ...CLERK_LOOK, layout: { unsafe_disableDevelopmentModeWarnin
     main: { gap: "18px" }, socialButtonsRoot: { width: "100%" },
     dividerLine: { background: AUTH_LINE }, dividerText: { color: AUTH_MUTED, fontSize: "12px" },
     formFieldLabel: { fontSize: "12px", fontWeight: 550, color: AUTH_INK, letterSpacing: "0" },
-    formFieldInput: { height: "44px", boxShadow: "none", borderRadius: "12px", border: "1px solid " + AUTH_LINE_STRONG, "&:focus": { borderColor: AUTH_INK, boxShadow: AUTH_RING, outline: "none" }, "&:focus-visible": { outline: "none" } },
+    formFieldInput: { height: "44px", fontSize: AUTH_FIELD_SIZE, boxShadow: "none", borderRadius: "12px", border: "1px solid " + AUTH_LINE_STRONG, "&:focus": { borderColor: AUTH_INK, boxShadow: AUTH_RING, outline: "none" }, "&:focus-visible": { outline: "none" } },
     formButtonPrimary: { height: "44px", borderRadius: "999px", textTransform: "none", letterSpacing: "0", fontSize: "13px", fontWeight: 600, boxShadow: "none", backgroundImage: "none", backgroundColor: AUTH_INK, "&:hover": { backgroundColor: AUTH_INK, opacity: 0.92 } },
     buttonArrowIcon: { display: "none" },
     socialButtonsBlockButton: { height: "44px", borderRadius: "12px", boxShadow: "none", backgroundColor: AUTH_PAPER, border: "1px solid " + AUTH_LINE_STRONG, "&:hover": { backgroundColor: AUTH_BG } },
     socialButtonsBlockButtonText: { fontSize: "13px", fontWeight: 550 },
     formFieldAction: { fontSize: "12px" }, identityPreview: { borderRadius: "12px" }, alert: { borderRadius: "12px" } } };
 
-// Account: a minimal silhouette avatar (see premium.css) with a small menu (manage account, sign out)
+// Account: a minimal silhouette avatar (see styles.css) with a small menu (manage account, sign out)
 function mountAccount() {
   const box = $("#acct"), u = Clerk.user;
   const initial = ((u && (u.firstName || (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress))) || "?").trim().charAt(0).toUpperCase();
@@ -604,16 +641,11 @@ async function restoreDraft() {
       }
       got = true;
     }
-    if (got) notice("Welcome back. We kept your files and choices, so you can carry on.");
     if (d.pending && state.task) { // they had pressed Generate: carry on once they are signed in
       if (signedIn) { clearPending(); setTimeout(() => $("#go").click(), 400); } // consumed: a reload must not run it again
       else state.pendingGenerate = true;
     }
   } finally { state.restoring = false; state.restored = true; }
-}
-function notice(msg) {
-  const p = document.createElement("p"); p.className = "note"; p.textContent = msg; p.setAttribute("role", "status");
-  $("#out").replaceChildren(p);
 }
 
 // A job that was running (or just finished) when the page reloaded is picked up again.
@@ -866,11 +898,26 @@ document.querySelectorAll(".view").forEach(b => b.addEventListener("click", () =
 // Library
 async function loadLibrary() {
   const list = $("#libList"), msg = $("#libEmpty");
-  const r = await api("/api/library"), j = await r.json().catch(() => ({}));
-  if (!r.ok) { list.replaceChildren(); say(msg, j.error || "Your library couldn’t load. Please try again.", true); msg.classList.remove("hide"); return; }
-  list.replaceChildren(...j.items.map(libItem));
-  say(msg, j.items.length ? "" : "Nothing here yet. Files you make will appear here for 90 days.", false);
-  msg.classList.toggle("hide", j.items.length > 0);
+  const first = !list.children.length;   // placeholders only on a first load, so a delete never flashes them
+  if (first) { list.replaceChildren(...[0, 1, 2].map(libSkeleton)); list.setAttribute("aria-busy", "true"); msg.classList.add("hide"); }
+  try {
+    const r = await api("/api/library"), j = await r.json().catch(() => ({}));
+    if (!r.ok) { list.replaceChildren(); say(msg, j.error || "Your library couldn’t load. Please try again.", true); msg.classList.remove("hide"); return; }
+    list.replaceChildren(...j.items.map(libItem));
+    list.classList.toggle("fresh", first && j.items.length > 0);
+    say(msg, j.items.length ? "" : "Nothing here yet. Files you make will appear here for 90 days.", false);
+    msg.classList.toggle("hide", j.items.length > 0);
+  } finally {
+    list.removeAttribute("aria-busy");
+    if (list.querySelector(".sk")) list.replaceChildren();   // never leave placeholders behind if the request fails
+  }
+}
+function libSkeleton() {
+  const li = document.createElement("li"); li.className = "sk"; li.setAttribute("aria-hidden", "true");
+  const meta = document.createElement("span"); meta.className = "meta";
+  for (const w of ["sk-a", "sk-b"]) { const i = document.createElement("i"); i.className = "sk-line " + w; meta.append(i); }
+  const act = document.createElement("i"); act.className = "sk-btn";
+  li.append(meta, act); return li;
 }
 function libItem(it) {
   const li = document.createElement("li");
@@ -907,3 +954,14 @@ $("#delAll").addEventListener("click", async () => {
   say($("#delMsg"), "All your data has been deleted.", false);
   loadLibrary(); loadHistory();
 });
+
+// Gentle scroll reveal for the "How it works" steps. Progressive: without IntersectionObserver, or with reduced motion, nothing is hidden.
+(() => {
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const items = document.querySelectorAll(".steps li");
+  if (!items.length) return;
+  document.documentElement.classList.add("reveal-on");
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.15 });
+  items.forEach((el, i) => { el.style.setProperty("--d", i * 80 + "ms"); io.observe(el); });
+  setTimeout(() => items.forEach(el => el.classList.add("in")), 5000);   // safety net: never leave content hidden
+})();

@@ -157,7 +157,7 @@ export function mountLibrary(app, { needUser, limit, upload, checkFiles, OK }) {
     res.json({ items: items.map(r => ({ id: String(r._id), name: r.name, template: r.template, format: r.format, notes: r.notes || "" })) });
   }));
   app.post("/api/recipes", write, needUser, guard, express.json({ limit: "8kb" }), wrap(async (req, res) => {
-    const name = clip(req.body?.name, 80), template = clip(req.body?.template, 20), format = clip(req.body?.format, 5), notes = clip(req.body?.notes, 1000);
+    const name = clip(req.body?.name, 80), template = clip(req.body?.template, 20), format = clip(req.body?.format, 5), notes = clip(req.body?.notes, 6000);
     if (!name) return res.status(400).json({ error: "Give your recipe a name." });
     if (!template) return res.status(400).json({ error: "Choose a task first." });
     if ((await Recipe.countDocuments({ clerkId: req.uid })) >= MAX_RECIPES) return res.status(400).json({ error: `You can save up to ${MAX_RECIPES} recipes. Delete one to add another.` });

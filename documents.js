@@ -29,7 +29,7 @@ const str = v => String(v ?? "");
 
 // ---------------- Word ----------------
 const W = 9638; // A4 content width in DXA with 2 cm margins
-export async function toDocx(d, themeName = "modern") {
+export async function toDocx(d, themeName = "modern", opts = {}) {
   const t = THEMES[themeName] || THEMES.modern;
   const run = (text, o = {}) => new TextRun({ text: str(text), ...o });
   const kids = [
@@ -68,7 +68,7 @@ export async function toDocx(d, themeName = "modern") {
       default: { document: { run: { font: t.wordBody, size: 22, color: t.ink } } },
       paragraphStyles: [
         { id: "Title", name: "Title", basedOn: "Normal", run: { font: t.wordHead, size: 52, bold: true, color: t.accent },
-          paragraph: { spacing: { before: 0, after: 320 }, keepNext: true, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: t.accent, space: 8 } } } },
+          paragraph: { spacing: { before: 0, after: 320 }, keepNext: true, ...(opts.plain ? {} : { border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: t.accent, space: 8 } } }) } }, // plain (CV) = no decorative rule
         { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: t.wordHead, size: 30, bold: true, color: t.accent },
           paragraph: { spacing: { before: 360, after: 120 }, keepNext: true, outlineLevel: 0 } },
       ],
@@ -84,7 +84,7 @@ export async function toDocx(d, themeName = "modern") {
 }
 
 // ---------------- PDF ----------------
-export function toPdf(d, themeName = "modern") {
+export function toPdf(d, themeName = "modern", opts = {}) {
   const t = THEMES[themeName] || THEMES.modern, hex = c => "#" + c;
   return new Promise((resolve, reject) => {
     const M = 56, pdf = new PDFDocument({ size: "A4", margins: { top: 64, bottom: 64, left: M, right: M }, bufferPages: true, info: { Title: str(d.title || "Document") } });
@@ -92,11 +92,11 @@ export function toPdf(d, themeName = "modern") {
     for (const [k, v] of Object.entries(FONTS)) pdf.registerFont(k, v);
     const CW = pdf.page.width - 2 * M, bottom = () => pdf.page.height - 64;
 
-    pdf.rect(0, 0, pdf.page.width, 10).fill(hex(t.accent));
+    if (!opts.plain) pdf.rect(0, 0, pdf.page.width, 10).fill(hex(t.accent)); // plain (CV) = no decorative bar or rule
     pdf.y = 56;
     pdf.font(t.headB).fontSize(26).fillColor(hex(t.accent)).text(str(d.title || "Document"), M, pdf.y, { width: CW, lineGap: 2 });
     pdf.moveDown(0.5);
-    pdf.moveTo(M, pdf.y).lineTo(M + 56, pdf.y).lineWidth(3).stroke(hex(t.accent));
+    if (!opts.plain) pdf.moveTo(M, pdf.y).lineTo(M + 56, pdf.y).lineWidth(3).stroke(hex(t.accent));
     pdf.moveDown(1);
 
     for (const b of blocks(d)) {

@@ -1,9 +1,12 @@
 // Security layer for Doc Helper, ported from the TrueNorth patterns:
 // strict CSP + headers (HSTS always), origin (CSRF) check backed by Fetch Metadata,
 // rightmost-X-Forwarded-For client IP, sliding-window rate limits per user and per IP,
-// structured audit logs, generic error responses, byte-sniffed uploads.
+// structured audit logs, generic error responses, byte-sniffed uploads (PDF, pictures, Word, Excel, text).
 import crypto from "node:crypto";
+import zlib from "node:zlib";
+import { promisify } from "node:util";
 
+const inflateRaw = promisify(zlib.inflateRaw);
 const SALT = process.env.IP_SALT || crypto.randomBytes(16).toString("hex");
 
 // Reads a positive-or-zero integer from the environment, falling back when unset or not a number.
@@ -104,23 +107,126 @@ export function dailyLeft(max, uid, userMax = 30, pool = "main") {
 // Stable, anonymous owner id for visitors who are not signed in (salted hash of the network address).
 export const anonId = req => "anon:" + crypto.createHmac("sha256", SALT).update(clientIp(req)).digest("hex").slice(0, 24);
 
-// Trust the file’s real bytes, not the type the browser claims.
-export function sniff(b) {
-  if (b.length < 12) return null;
-  const s = (a, z) => b.subarray(a, z).toString("latin1");
-  if (s(0, 4) === "%PDF") return "application/pdf";
-  if (b[0] === 0x89 && s(1, 4) === "PNG") return "image/png";
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
-  if (s(0, 4) === "RIFF" && s(8, 12) === "WEBP") return "image/webp";
-  return null;
+// ---------- Uploads: trust the file’s real bytes, never the type the browser claims ----------
+export const MIME = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+// Pictures and PDFs are sent to the AI as files. Everything else that is accepted (Word, Excel, text) is turned into text on the server first.
+export const INLINE = /^(application\/pdf|image\/(png|jpeg|webp))$/;
+
+const refuse = msg => Object.assign(new Error(msg), { refuse: true }); // a message written for the client, sent back as a 400
+// Only the safe part of a client-supplied file name is ever shown back in a message.
+export const shownName = n => String(n || "").replace(/[^\w .()+\-]+/g, "").trim().slice(0, 60) || "that file";
+
+// A small ZIP reader (Word and Excel files are ZIP containers). Sizes written in a ZIP can be false, so before any parser
+// (mammoth, ExcelJS) sees a file, every entry is inflated here under a hard size cap and compared with what the ZIP claims.
+// That is what stops a tiny upload that expands to gigabytes.
+const ZIP = { entries: 4000, entry: 20 << 20, total: { docx: 64 << 20, xlsx: 20 << 20 } };
+export function zipEntries(b) {
+  const low = Math.max(0, b.length - 65557);
+  let e = -1;
+  for (let i = b.length - 22; i >= low; i--) if (b.readUInt32LE(i) === 0x06054b50) { e = i; break; }
+  if (e < 0) return null;
+  const count = b.readUInt16LE(e + 10), size = b.readUInt32LE(e + 12), off = b.readUInt32LE(e + 16);
+  if (count === 0xffff || size === 0xffffffff || off === 0xffffffff || count > ZIP.entries || off + size > e) return null; // ZIP64 is never needed for an 8 MB upload
+  const out = []; let p = off;
+  for (let i = 0; i < count; i++) {
+    if (p + 46 > b.length || b.readUInt32LE(p) !== 0x02014b50) return null;
+    const flags = b.readUInt16LE(p + 8), method = b.readUInt16LE(p + 10), csize = b.readUInt32LE(p + 20), usize = b.readUInt32LE(p + 24);
+    const n = b.readUInt16LE(p + 28), x = b.readUInt16LE(p + 30), c = b.readUInt16LE(p + 32), local = b.readUInt32LE(p + 42);
+    if (p + 46 + n > b.length) return null;
+    out.push({ name: b.toString(flags & 0x800 ? "utf8" : "latin1", p + 46, p + 46 + n), flags, method, csize, usize, local });
+    p += 46 + n + x + c;
+  }
+  return out;
 }
-export const checkFiles = allowed => (req, res, next) => {
-  for (const [field, arr] of Object.entries(req.files || {}))
-    for (const f of arr) {
-      f.mimetype = sniff(f.buffer);
-      if (!f.mimetype || !allowed[field]?.test(f.mimetype)) return res.status(400).json({ error: "That file type isn’t supported. Use PDF, PNG, JPG or WebP." });
+export async function zipRead(b, ent) {
+  const h = ent.local;
+  if (h + 30 > b.length || b.readUInt32LE(h) !== 0x04034b50) throw new Error("bad zip entry");
+  const start = h + 30 + b.readUInt16LE(h + 26) + b.readUInt16LE(h + 28), raw = b.subarray(start, start + ent.csize);
+  if (raw.length !== ent.csize) throw new Error("zip entry runs past the end of the file");
+  let out;
+  if (ent.method === 0) out = raw;
+  else if (ent.method === 8) out = await inflateRaw(raw, { maxOutputLength: Math.max(ent.usize, 1) }); // throws if it grows past what the ZIP declared
+  else throw new Error("unsupported zip compression");
+  if (out.length !== ent.usize) throw new Error("zip entry size mismatch");
+  return out;
+}
+const TOO_COMPLEX = "That Word or Excel file is too large or too complex to read. Try a shorter file, or save it as a PDF.";
+async function officeKind(b) {
+  const ents = zipEntries(b);
+  if (!ents) return null;
+  const names = new Set(ents.map(e => e.name));
+  if (!names.has("[Content_Types].xml")) return null;
+  const kind = names.has("word/document.xml") ? "docx" : names.has("xl/workbook.xml") ? "xlsx" : null;
+  if (!kind) return null; // some other ZIP (a PowerPoint, an archive): not supported
+  let total = 0;
+  for (const e of ents) {
+    if (e.flags & 1) throw refuse("That file is password-protected. Remove the password, save it again, and add it again.");
+    total += e.usize;
+    if (e.usize > ZIP.entry || total > ZIP.total[kind]) throw refuse(TOO_COMPLEX);
+  }
+  try { for (const e of ents) await zipRead(b, e); } // checks the real content of every part against the declared sizes
+  catch { throw refuse("We couldn’t open that file. It may be damaged. Open it, save a fresh copy, and add that."); }
+  return MIME[kind];
+}
+
+// Text files: UTF-8 (with or without a BOM), UTF-16 with a BOM, or old Windows text. Anything with binary bytes is refused.
+const TEXT_EXT = /\.(txt|text|md|markdown|csv|tsv|html?)$/i; // HTML is read as text only: it is never stored, served or displayed (see extract.js)
+export function decodeText(b) {
+  let s;
+  if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) { try { s = new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(3)); } catch { return null; } }
+  else if (b[0] === 0xff && b[1] === 0xfe) s = new TextDecoder("utf-16le").decode(b.subarray(2));
+  else if (b[0] === 0xfe && b[1] === 0xff) s = new TextDecoder("utf-16be").decode(b.subarray(2));
+  else {
+    if (b.includes(0)) return null;
+    try { s = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { s = new TextDecoder("windows-1252").decode(b); } // e.g. a file saved as "ANSI" in Notepad
+  }
+  const n = Math.min(s.length, 65536);
+  let bad = 0;
+  for (let i = 0; i < n; i++) { const c = s.charCodeAt(i); if ((c < 32 && c !== 9 && c !== 10 && c !== 13 && c !== 12) || (c >= 0x7f && c <= 0x9f) || c === 0xfffd) bad++; }
+  return bad / Math.max(n, 1) > 0.02 ? null : s;
+}
+const textMime = name => (/\.html?$/i.test(name) ? "text/html" : /\.(md|markdown)$/i.test(name) ? "text/markdown" : /\.csv$/i.test(name) ? "text/csv" : /\.tsv$/i.test(name) ? "text/tab-separated-values" : "text/plain");
+
+// Characters that show nothing on screen but are read by the AI: Unicode "tag" characters, bidi overrides, zero-width space, word joiner, BOM.
+// They are a known way to hide instructions inside a document, so they are removed from everything read from a file.
+// (Zero-width joiners and non-joiners stay: Persian, Hindi and emoji need them.)
+export const stripInvisible = s => s.replace(/[\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu, "");
+
+const OLD_OFFICE = "Old Word and Excel files (.doc and .xls), and password-protected files, can’t be read. Open the file, use Save As to make a .docx or .xlsx copy, then add that.";
+// `rich` says whether Word, Excel and text files are allowed for this field; the ZIP check is skipped (and costs nothing) when they are not.
+export async function sniff(b, name = "", { rich = false } = {}) {
+  if (!b || !b.length) return null;
+  const s = (a, z) => b.subarray(a, z).toString("latin1");
+  if (b.length >= 12) {
+    if (s(0, 4) === "%PDF") return "application/pdf";
+    if (b[0] === 0x89 && s(1, 4) === "PNG") return "image/png";
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+    if (s(0, 4) === "RIFF" && s(8, 12) === "WEBP") return "image/webp";
+    if (s(0, 4) === "PK\x03\x04") return rich ? officeKind(b) : null;
+    if (b.readUInt32BE(0) === 0xd0cf11e0 && b.readUInt32BE(4) === 0xa1b11ae1) { if (rich) throw refuse(OLD_OFFICE); return null; } // .doc, .xls, or an encrypted Office file
+    if (s(0, 3) === "GIF") return null;
+  }
+  return rich && TEXT_EXT.test(name) && decodeText(b) !== null ? textMime(name) : null;
+}
+const TYPE_HINT = { image: "PDF, Word (.docx), Excel (.xlsx), text (.txt, .md, .csv), HTML, PNG, JPG or WebP", doc: "PDF, PNG or JPG", sig: "PNG or JPG" };
+export const checkFiles = allowed => async (req, res, next) => {
+  try {
+    for (const [field, arr] of Object.entries(req.files || {})) {
+      const rich = Object.values(MIME).some(m => allowed[field]?.test(m));
+      for (const f of arr) {
+        f.mimetype = await sniff(f.buffer, f.originalname, { rich });
+        if (!f.mimetype || !allowed[field]?.test(f.mimetype))
+          return res.status(400).json({ error: `“${shownName(f.originalname)}” isn’t a supported file. Use ${TYPE_HINT[field] || "PDF, PNG, JPG or WebP"}.` });
+      }
     }
-  next();
+    next();
+  } catch (e) {
+    if (e?.refuse) return res.status(400).json({ error: e.message });
+    next(e);
+  }
 };
 
 export const log = (level, msg, meta = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), level, msg, ...meta }));
@@ -133,7 +239,8 @@ export function errorHandler(err, req, res, _next) {
   const code = String(err?.code || ""), upload = code.startsWith("LIMIT_");
   if (!upload) log("error", "unhandled", { requestId: req.id, error: String(err?.message || err) });
   if (err?.type === "entity.parse.failed" || err?.type === "entity.too.large") return res.status(400).json({ error: "That request couldn’t be read." });
-  const msg = code === "LIMIT_UNEXPECTED_FILE" ? "Too many files. Use up to 10 at a time."
+  const msg = code === "LIMIT_FIELD_VALUE" ? "Your notes are too long. Keep them under 6,000 characters, or put the text in a file."
+    : code === "LIMIT_UNEXPECTED_FILE" ? "Too many files. Use up to 10 at a time."
     : code === "LIMIT_FILE_SIZE" ? "One of those files is over 8 MB. Use files under 8 MB each."
     : upload ? "Those files couldn’t be accepted. Use up to 10 files under 8 MB each." : "An unexpected error occurred";
   res.status(upload ? 400 : 500).json({ error: msg });

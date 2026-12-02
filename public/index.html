@@ -2,223 +2,25 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doc Helper: pictures into finished paperwork</title>
 <meta name="description" content="Turn a picture into a Word, PDF or Excel file, or sign a document. No instructions to write.">
-<meta name="theme-color" content="#f5f5ef">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f6f5ef" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1613" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Doc Helper">
 <meta property="og:title" content="Doc Helper: pictures into finished paperwork">
 <meta property="og:description" content="Choose what you need, add your picture, and download the result.">
+<meta property="og:image" content="__ORIGIN__/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Doc Helper: turn a picture into finished paperwork">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="__ORIGIN__/og-image.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/gallery/hero.webp"><link rel="stylesheet" href="/vendor/fonts-variable/fraunces/full.css"><link rel="stylesheet" href="/vendor/fonts-variable/figtree/index.css">
+<link rel="apple-touch-icon" href="/gallery/apple-touch-icon.png">
+<link rel="preload" as="image" href="/gallery/hero-soft.webp" media="(prefers-color-scheme: light)"><link rel="preload" as="image" href="/gallery/hero-soft-dark.webp" media="(prefers-color-scheme: dark)"><link rel="preload" as="font" type="font/woff2" href="/vendor/fonts-variable/fraunces/files/fraunces-latin-full-normal.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="/vendor/fonts-variable/figtree/files/figtree-latin-wght-normal.woff2" crossorigin><link rel="stylesheet" href="/vendor/fonts-variable/fraunces/full.css"><link rel="stylesheet" href="/vendor/fonts-variable/figtree/index.css">
 <link rel="stylesheet" href="/styles.css">
-
-<style>
-/* Homepage-only refinement. All styling is kept here so this can be deployed as one file. */
-:root{
-  --bg:#f6f5ef;
-  --paper:#fbfaf6;
-  --ink:#263b34;
-  --ink-rgb:38 59 52;
-  --muted:rgb(var(--ink-rgb)/.68);
-  --line:rgb(var(--ink-rgb)/.14);
-  --line-strong:rgb(var(--ink-rgb)/.27);
-  --soft:#eff1eb;
-  --sage:#cbd4c4;
-  --sage-soft:#e9ede5;
-  --blush:#dfe7d8;
-}
-html{scroll-padding-top:76px}
-body{font-size:14px;line-height:1.55;background:var(--bg)}
-p{line-height:1.6}
-.wrap{max-width:1160px;padding-right:30px;padding-left:30px}
-.btn{min-height:40px;padding:0 19px;font-size:12px;font-weight:600}
-.btn.sm{min-height:36px;padding:0 16px;font-size:11px}
-.btn.lg{min-height:43px;padding:0 21px;font-size:12px}
-
-/* Quiet navigation */
-.nav{background:transparent;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transition:background-color .35s ease,box-shadow .35s ease,backdrop-filter .35s ease,-webkit-backdrop-filter .35s ease}
-.nav.scrolled{background:rgb(246 245 239/.58);border-bottom-color:transparent;-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);box-shadow:0 1px 0 rgb(36 59 51/.06),0 12px 32px -22px rgb(36 59 51/.28)}
-.nav-in{max-width:1220px;padding:15px 30px}
-.brand{font-size:19px;column-gap:.28em}
-.brand .b-tag{margin-top:5px;font-size:7px;letter-spacing:.17em}
-.nav-right{gap:20px}
-.toplink{font-size:12px}
-
-/* Smaller editorial hero with the original sage-paper artwork retained */
-.hero{padding:112px 0 36px;background:var(--bg)}
-.hero::before{top:-64px;right:-1%;bottom:-34px;width:60%;opacity:.7;border-radius:0;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgb(0 0 0/.35) 14%,#000 38%),linear-gradient(180deg,#000 0%,#000 55%,rgb(0 0 0/.4) 80%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0%,rgb(0 0 0/.35) 14%,#000 38%),linear-gradient(180deg,#000 0%,#000 55%,rgb(0 0 0/.4) 80%,transparent 100%);
-  -webkit-mask-composite:source-in;mask-composite:intersect}
-.hero-in{max-width:1220px;min-height:390px;padding:0 30px;grid-template-columns:.92fr 1.08fr;gap:clamp(34px,5vw,70px)}
-.hero-copy{max-width:480px;padding:8px 0}
-.quick{position:relative;min-height:380px;width:100%;max-width:560px;justify-self:center}
-.quick-blob{position:absolute;left:8%;top:6%;width:86%;height:86%;background:radial-gradient(circle at 40% 35%,#e9efe3,#cbd9c3 65%,#b6c9ab);border-radius:50% 46% 54% 48%/48% 56% 44% 52%;box-shadow:0 24px 60px rgba(38,59,52,.2)}
-.qpill{position:absolute;z-index:1;display:inline-flex;align-items:center;white-space:nowrap;max-width:none;padding:10px 20px;border-radius:999px;
-  background:rgb(255 255 255/.72);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid rgb(255 255 255/.9);
-  color:var(--ink);text-decoration:none;font-size:12.5px;font-weight:500;letter-spacing:.012em;line-height:1.3;
-  box-shadow:0 1px 0 rgb(255 255 255/.7) inset,0 8px 22px -10px rgba(38,59,52,.28);
-  transition:box-shadow .25s ease,background-color .25s ease}
-.qpill:hover{background:rgb(255 255 255/.94);box-shadow:0 1px 0 rgb(255 255 255/.8) inset,0 14px 28px -12px rgba(38,59,52,.34)}
-@media (max-width:920px){.qpill{white-space:normal;max-width:250px}}
-.qpill:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.q1{top:0;left:30%}.q2{top:22%;left:4%}.q3{top:46%;left:22%}.q4{top:70%;left:44%}
-@media (max-width:760px){
-  .quick{min-height:0;max-width:none;display:flex;flex-direction:column;gap:12px}
-  .quick-blob{display:none}
-  .qpill{position:static;max-width:none;justify-content:center;text-align:center}
-}
-.hero h1{max-width:10.5ch;font-size:clamp(43px,4.6vw,61px);line-height:1.01;letter-spacing:-.062em}
-.lede{max-width:39ch;margin-top:17px;font-size:15px;line-height:1.62;color:var(--muted)}
-.cta-row{margin-top:23px;gap:10px}
-.stack{max-width:600px;border:5px solid rgb(251 250 246/.88);border-radius:15px;box-shadow:0 15px 38px -34px rgb(38 59 52/.4)}
-.stack img{aspect-ratio:1.48;object-position:50% 42%}
-
-/* Compact sign-in surface and authenticated workspace */
-.start{padding:26px 0 54px;scroll-margin-top:72px}
-.auth-card{max-width:980px;min-height:390px;grid-template-columns:.82fr 1.18fr;border-radius:14px;box-shadow:0 12px 34px -32px rgb(38 59 52/.4)}
-.auth-art{min-height:390px;padding:30px;background-image:linear-gradient(180deg,rgba(246,245,239,.05) 35%,rgba(246,245,239,.76) 100%),url(/gallery/paper-waves.webp);background-position:center;background-size:cover}
-.art-title{max-width:10ch;font-size:30px;line-height:1.04}
-.art-note{font-size:11px}
-.auth-main{padding:34px clamp(28px,4vw,48px)}
-.auth-tabs{gap:20px;margin-bottom:24px}
-.auth-tabs button{font-size:12px;padding-bottom:11px}
-.ct-center{font-size:26px;margin-bottom:7px}
-.hint{font-size:12px}
-#auth-box{margin-top:16px;min-height:260px}
-#app{padding:28px clamp(20px,3.5vw,38px);border-radius:14px;box-shadow:0 12px 36px -34px rgb(38 59 52/.32)}
-.workspace-intro{margin-bottom:18px;padding-bottom:13px}
-.workspace-intro p:last-child{font-size:12px}
-.card{padding:22px 0}
-.ct{font-size:21px;margin-bottom:16px;gap:10px}
-.num{width:23px;height:23px;font-size:9px}
-#tasks .group{margin:20px 0 8px;font-size:9px;letter-spacing:.15em}
-.grid{column-gap:10px;row-gap:3px}
-#tasks label.opt{padding:10px 11px;border-radius:9px}
-label.opt b{font-size:13px;font-weight:550}
-label.opt small{font-size:10.5px;margin-top:2px}
-.seg{gap:7px}
-.seg label.opt{min-width:88px;padding:9px 15px}
-.seg label.opt b{font-size:12px}
-.drop{border-radius:11px}
-.drop-empty{gap:6px;padding:30px 16px}
-.drop-empty svg{width:23px;height:23px;margin-bottom:4px}
-.drop-empty b{font-size:14px}
-.drop-empty small{font-size:10.5px}
-textarea,select,input[type=number]{padding:10px 12px;border-radius:9px;font-size:12px}
-textarea{min-height:88px}
-.fld>span{font-size:11px}
-.check b{font-size:12px}
-.check small{font-size:10.5px}
-
-/* One compact explanation row, no promotional extras */
-.sect{padding:43px 0 48px;background:var(--bg)}
-.shead{margin-bottom:21px}
-.shead h2{max-width:none;font-size:30px;line-height:1.08;letter-spacing:-.05em}
-.steps{gap:24px}
-.steps li{padding:13px 0 0;border-top-color:var(--line-strong)}
-.sn{display:none}
-.steps h3{font-size:15px;letter-spacing:-.025em;margin-bottom:4px}
-.steps p{font-size:11.5px;line-height:1.55;color:var(--muted)}
-
-/* Understated footer */
-.foot{background:var(--bg);border-top-color:var(--line)}
-.foot-in{max-width:1220px;padding:20px 30px 17px}
-.fb-name{font-size:17px}
-.foot-nav{gap:20px}
-.foot-nav a{font-size:11px}
-.foot-bot{margin-top:14px;padding-top:11px}
-.foot-bot p{font-size:10px}
-
-/* Form and result states remain legible and functional */
-.drop-full{padding:11px}
-.meta b{font-size:12px}
-.meta small,.fnote{font-size:10.5px}
-#histBox{margin-top:26px;padding-top:17px}
-#histBox h3{font-size:15px}
-#hist{font-size:11px}
-.working{padding:16px;border-radius:11px}
-.working p,.err,.hint.err{font-size:12px}
-.done{padding:30px 18px;border-radius:13px}
-.done h3{font-size:25px}
-.done p:not(.spec){font-size:12px}
-.done .acts{margin-top:18px}
-
-@media(max-width:920px){
-  .hero{padding-top:104px}
-  .hero-in{min-height:340px;gap:28px}
-  .hero h1{font-size:clamp(40px,5.1vw,54px)}
-  .stack{border-width:4px}
-  .auth-card{grid-template-columns:.78fr 1.22fr;min-height:360px}
-  .auth-art{min-height:360px;padding:25px}
-  .auth-main{padding:28px}
-}
-@media(max-width:720px){
-  html{scroll-padding-top:64px}
-  .nav-in{padding:12px 20px}
-  .brand{font-size:18px}
-  .brand .b-tag{font-size:7px}
-  .nav-right{gap:10px}
-  .toplink{display:none}
-  .hero{padding:92px 0 31px}
-  .hero::before{top:43%;right:-13%;bottom:-20px;width:112%;height:58%;opacity:.58;border-radius:0;
-    -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 28%,#000 70%,transparent 100%);
-    mask-image:linear-gradient(180deg,transparent 0%,#000 28%,#000 70%,transparent 100%);
-    -webkit-mask-composite:source-over;mask-composite:add}
-  .hero-in{grid-template-columns:1fr;gap:22px;padding:0 22px;min-height:0}
-  .hero-copy{max-width:520px;padding:0}
-  .hero h1{max-width:10ch;font-size:clamp(41px,9.3vw,54px)}
-  .lede{max-width:40ch;margin-top:13px;font-size:13px}
-  .cta-row{margin-top:18px}
-  .stack{justify-self:stretch;max-width:none;border-width:4px;border-radius:12px}
-  .stack img{aspect-ratio:1.65;object-position:50% 42%}
-  .wrap{padding:0 20px}
-  .start{padding:19px 0 37px}
-  .auth-card{grid-template-columns:1fr;max-width:500px;min-height:0;border-radius:12px}
-  .auth-art{min-height:125px;padding:18px 21px;background-position:center 56%}
-  .art-title{max-width:14ch;font-size:23px}
-  .art-note{font-size:10px}
-  .auth-main{padding:23px 21px}
-  #auth-box{min-height:230px}
-  #app{padding:21px 17px;border-radius:12px}
-  .workspace-intro{align-items:flex-start;flex-direction:column;gap:3px;margin-bottom:13px}
-  .grid{grid-template-columns:1fr 1fr;column-gap:7px}
-  #tasks label.opt{padding:9px 8px}
-  label.opt b{font-size:12px}
-  label.opt small{font-size:10px}
-  .card{padding:18px 0}
-  .ct{font-size:19px;margin-bottom:13px}
-  .seg label.opt{min-width:0;flex:1;padding:9px 10px}
-  .three{grid-template-columns:1fr;gap:10px}
-  .drop-empty{padding:25px 13px}
-  .sect{padding:34px 0 39px}
-  .shead{margin-bottom:17px}
-  .shead h2{font-size:25px}
-  .steps{grid-template-columns:1fr;gap:14px}
-  .steps li{padding-top:10px}
-  .steps h3{font-size:14px}
-  .steps p{font-size:11px}
-  .foot-in{padding:18px 20px 15px}
-  .foot-top{align-items:center}
-  .foot-nav{gap:15px}
-  .foot-bot{margin-top:12px}
-}
-@media(max-width:390px){
-  .nav-in{padding-left:16px;padding-right:16px}
-  .brand{font-size:17px}
-  .btn.sm{padding:0 13px}
-  .hero-in{padding:0 18px}
-  .hero h1{font-size:40px}
-  .wrap{padding:0 18px}
-  .foot-in{padding-left:18px;padding-right:18px}
-}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
-<link rel="stylesheet" href="/premium.css">
-
 </head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="hero-hk" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 .04 .08 .13 .18 .23 .29 .35 .41 .47 .54 .61 .68 .75 .82 .90 .98 1 1 1 1"/><feFuncG type="table" tableValues="0 .04 .08 .13 .18 .23 .29 .35 .41 .47 .54 .61 .68 .75 .82 .90 .98 1 1 1 1"/><feFuncB type="table" tableValues="0 .04 .08 .13 .18 .23 .29 .35 .41 .47 .54 .61 .68 .75 .82 .90 .98 1 1 1 1"/></feComponentTransfer></filter></svg>
 <a class="skip" href="#start">Skip to the tool</a>
 
 <header class="nav" id="nav"><div class="nav-in">
-  <a class="brand" href="/" aria-label="Doc Helper home"><span class="b-l1">Doc</span><span class="b-l2">Helper</span><span class="b-tag">Pictures to paperwork</span></a>
+  <a class="brand" href="/" aria-label="Doc Helper home"><span class="b-name"><span class="b-l1">Doc</span><span class="b-l2">Helper</span></span><span class="b-tag">Pictures to paperwork</span></a>
   <div class="nav-right"><a class="toplink" href="#how">How it works</a><a id="signin-link" class="btn sm" href="#start">Sign in</a><div id="acct" class="hide"></div></div>
 </div></header>
 
@@ -230,7 +32,6 @@ textarea{min-height:88px}
       <div class="cta-row"><a class="btn lg" href="#start">Get started</a></div>
     </div>
     <nav class="quick" aria-label="Quick start">
-      <div class="quick-blob" aria-hidden="true"></div>
       <a class="qpill q1" href="#start" data-task="notes">Turn handwritten notes into a document</a>
       <a class="qpill q2" href="#start" data-task="sign">Add my signature to a document</a>
       <a class="qpill q3" href="#start" data-task="letter">Write a letter from my notes</a>
@@ -263,12 +64,12 @@ textarea{min-height:88px}
             <label class="opt"><input type="radio" name="f" value="xlsx"><i class="fmt-ic x" aria-hidden="true"><svg viewBox="0 0 48 56"><path class="pg" d="M10 2h20l12 12v36a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z"/><path class="fold" d="M30 2v8a4 4 0 0 0 4 4h8"/><g class="gl"><rect x="12" y="17" width="10" height="3" rx="1"/><rect x="26" y="17" width="10" height="3" rx="1"/><rect x="12" y="23" width="10" height="3" rx="1"/><rect x="26" y="23" width="10" height="3" rx="1"/><rect x="12" y="29" width="10" height="3" rx="1"/><rect x="26" y="29" width="10" height="3" rx="1"/></g><path class="bd" d="M6 38h36v12a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"/><text class="lb" x="24" y="49.2" text-anchor="middle">XLS</text></svg></i><span><b>Excel</b><small class="spec">.XLSX</small></span></label>
           </div></section>
         <section class="card" aria-labelledby="picT"><h2 id="picT" class="ct"><span class="num">3</span>Your files</h2>
-          <div class="multi" id="dPic"><label class="drop"><input id="pic" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" class="sr">
-            <span class="drop-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>Choose your files</b><small>or drop them here. Up to 10 pictures or PDFs, 8 MB each.</small></span></label>
+          <div class="multi" id="dPic"><label class="drop"><input id="pic" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.txt,.md,.markdown,.csv,.tsv,.html,.htm,image/png,image/jpeg,image/webp,application/pdf" class="sr">
+            <span class="drop-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>Choose your files</b><small>or drop them here. Up to 10 files, 8 MB each: PDF, Word, Excel, text, HTML, PNG, JPG or WebP.</small></span></label>
             <ul class="flist" id="lPic" aria-label="Chosen files"></ul><p class="fnote" id="nPic" aria-live="polite"></p></div>
         </section>
         <section class="card" aria-labelledby="notesT"><h2 id="notesT" class="ct"><span class="num">4</span>Anything else? (optional)</h2>
-          <textarea id="notes" maxlength="1000" aria-labelledby="notesT"></textarea>
+          <textarea id="notes" maxlength="6000" aria-labelledby="notesT"></textarea>
           </section>
       </div>
 
@@ -317,16 +118,16 @@ textarea{min-height:88px}
 <section id="how" class="sect"><div class="wrap">
   <div class="shead"><h2>Simple from start to finish</h2></div>
   <ol class="steps">
-    <li><h3>Choose</h3><p>Select the result you need.</p></li>
-    <li><h3>Add</h3><p>Upload a photo or PDF.</p></li>
-    <li><h3>Download</h3><p>Get your finished document.</p></li>
+    <li><span class="sn" aria-hidden="true">01</span><h3>Choose</h3><p>Select the result you need.</p></li>
+    <li><span class="sn" aria-hidden="true">02</span><h3>Add</h3><p>Upload a photo, PDF, Word or Excel file, or type your details.</p></li>
+    <li><span class="sn" aria-hidden="true">03</span><h3>Download</h3><p>Get your finished document.</p></li>
   </ol>
 </div></section>
 
 <footer class="foot"><div class="foot-in">
   <div class="foot-top">
     <div class="foot-brand"><span class="fb-name">Doc Helper</span></div>
-    <nav class="foot-nav" aria-label="Footer"><a href="#start">The tool</a><a href="#how">How it works</a></nav>
+    <nav class="foot-nav" aria-label="Footer"><a href="#start">The tool</a><a href="#how">How it works</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav>
   </div>
   <div class="foot-bot"><p>© <span id="yr">2026</span> Doc Helper. All rights reserved.</p><p>Check important documents before you send them.</p></div>
 </div></footer>
