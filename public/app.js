@@ -5,10 +5,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 
 $("#yr").textContent = new Date().getFullYear();
 
-// header: wordmark settles into a solid bar once the page scrolls
-const navBar = $("#nav");
-const onScroll = () => navBar.classList.toggle("scrolled", window.scrollY > 24);
-addEventListener("scroll", onScroll, { passive: true }); onScroll();
+// header behaviour (solid bar on scroll, hide on scroll down) lives in nav.js, shared with the privacy and terms pages
 const state = { restored: false, restoring: false, uploading: false, task: null, files: [], docs: [], sig: null, sigCleaned: false, cleaning: false, busy: false, pendingGenerate: false };
 let signedIn = false; // set from Clerk once it loads
 let signingOut = false; // true while Sign out runs, so the auth listener doesn’t reload mid-way
@@ -113,6 +110,9 @@ function pick(e) {
   $("#go").textContent = sign ? "Sign my documents" : "Generate document";
   $("#out").innerHTML = "";
   tick();
+  // Putting a saved draft back after a reload (or a click on the logo) re-selects the task through this same handler.
+  // That must never move the page: only a task the person has just chosen themselves scrolls to the next step.
+  if (state.restoring) return;
   // take the customer straight to the next step instead of leaving them to scroll
   // only scroll when the next step is well below the fold, so the task list stays put on large screens
   const next = $(sign ? "#signForm" : "#imgForm");
@@ -388,12 +388,12 @@ async function openPreview(id, j, opener) {
   const mark = () => { dirty = true; save.disabled = false; save.textContent = "Save changes"; hint.textContent = HINT; };
   const edit = (el, oneLine = true) => {
     el.contentEditable = "plaintext-only"; if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
-    el.classList.add("pv-ed"); el.spellcheck = true; el.addEventListener("input", mark);
+    el.classList.add("pv-ed"); el.dir = "auto"; el.spellcheck = true; // dir=auto: Arabic and Hebrew text is shown right-to-left el.addEventListener("input", mark);
     if (oneLine) el.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
     return el;
   };
   const paper = document.createElement("article"); paper.className = "pv-paper";
-  const title = document.createElement("h1"); title.textContent = data.title; paper.append(edit(title));
+  const title = document.createElement("h1"); title.textContent = data.title; if (data.letter) title.style.display = "none"; paper.append(edit(title)); // a letter has no printed title; the page still keeps it as the file name
   for (const b of data.blocks || []) {
     if (b.type === "heading") { const h = document.createElement("h2"); h.textContent = b.text; paper.append(edit(h)); }
     else if (b.type === "entry") {
@@ -410,7 +410,7 @@ async function openPreview(id, j, opener) {
       const n = Math.max(...b.rows.map(r => r.length));
       b.rows.forEach((r, ri) => { const tr = document.createElement("tr"); for (let c = 0; c < n; c++) { const cell = document.createElement(ri === 0 ? "th" : "td"); cell.textContent = r[c] ?? ""; tr.append(edit(cell)); } tb.append(tr); });
       wrap.append(tb); paper.append(wrap);
-    } else { const p = document.createElement("p"); p.textContent = b.text; paper.append(edit(p, false)); }
+    } else { const p = document.createElement("p"); p.textContent = b.text; p.style.whiteSpace = "pre-line"; paper.append(edit(p, false)); } // pre-line keeps the lines of an address block
   }
   // Read the page back into document data (same order it was drawn in).
   const collect = () => {

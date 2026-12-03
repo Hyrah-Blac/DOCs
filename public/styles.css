@@ -11,6 +11,7 @@
   --sage-soft:#e9ede5;
   --ink:#455D58;
   --ink-rgb:69 93 88;
+  --ink-deep:#263b34;                       /* the logo's own deep green: the wordmark, and the share image's type */
   --muted:rgb(var(--ink-rgb)/.88);          /* 4.5:1 or better on every surface */
   --faint:rgb(var(--ink-rgb)/.7);           /* icons and dividers only, never body text */
   --placeholder:rgb(var(--ink-rgb)/.88);
@@ -68,18 +69,25 @@ a{color:inherit}
 button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 var(--t-ui) var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 
 /* ---------- Navigation ---------- */
-.nav{position:fixed;top:0;left:0;right:0;z-index:30;background:transparent;border-bottom:1px solid transparent;transition:background-color .35s ease,box-shadow .35s ease,backdrop-filter .35s ease,-webkit-backdrop-filter .35s ease}
-.nav.scrolled{background:rgb(var(--bg-rgb)/.72);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);box-shadow:0 1px 0 rgb(var(--ink-rgb)/.06),0 12px 32px -22px rgb(var(--shadow-rgb)/.28)}
-.nav-in{max-width:1160px;margin:0 auto;padding:15px 30px;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.nav-right{display:flex;align-items:center;justify-content:flex-end;gap:20px}
-.toplink{font-size:var(--t-ui);text-decoration:none;color:var(--muted);transition:color .2s}
-@media (hover:hover){.toplink:hover{color:var(--ink)}}
+.nav{position:fixed;top:0;left:0;right:0;z-index:30;background:transparent;border-bottom:1px solid transparent;transition:background-color .35s ease,border-color .35s ease,box-shadow .35s ease,backdrop-filter .35s ease,-webkit-backdrop-filter .35s ease,transform .32s cubic-bezier(.2,.7,.2,1)}
+/* Scrolling down slides the bar up out of sight (the extra 32px clears its soft shadow); scrolling up brings it back. See nav.js. */
+.nav.nav-hidden{transform:translateY(calc(-100% - 32px))}
+.nav.scrolled{background:rgb(var(--bg-rgb)/.8);-webkit-backdrop-filter:saturate(170%) blur(20px);backdrop-filter:saturate(170%) blur(20px);border-bottom-color:rgb(var(--ink-rgb)/.08);box-shadow:0 14px 34px -26px rgb(var(--shadow-rgb)/.3)}
+/* Roomy at the top of the page, tighter once you scroll. */
+.nav-in{max-width:1160px;margin:0 auto;padding:22px 30px;display:flex;align-items:center;justify-content:space-between;gap:20px;transition:padding .3s cubic-bezier(.2,.7,.2,1)}
+.nav.scrolled .nav-in{padding-top:12px;padding-bottom:12px}
+.nav-right{display:flex;align-items:center;justify-content:flex-end;gap:28px}
+.toplink{font-size:var(--t-body);font-weight:500;text-decoration:none;color:var(--muted);transition:color .2s}
+@media (hover:hover){.toplink:hover{color:var(--ink-deep)}}
+/* The button in the bar: same ink as every other button, with a little depth. Hover turns it into a frosted outline. */
+.nav .btn.sm{padding:0 20px;letter-spacing:.015em;box-shadow:inset 0 1px 0 rgb(255 255 255/.16),0 1px 2px rgb(var(--shadow-rgb)/.22),0 10px 20px -12px rgb(var(--shadow-rgb)/.55);transition:background-color .2s,color .2s,border-color .2s,box-shadow .25s,opacity .2s,scale .16s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){.nav .btn.sm:hover:not(:disabled){background:rgb(255 255 255/.6);color:var(--ink-deep);box-shadow:0 1px 2px rgb(var(--shadow-rgb)/.1),0 10px 22px -14px rgb(var(--shadow-rgb)/.3)}}
 
-/* Wordmark: name on one line, tagline underneath. The tagline never widens the name. */
-.brand{display:inline-flex;flex-direction:column;align-items:flex-start;gap:7px;text-decoration:none;color:var(--ink);font:500 18px/1 var(--serif);letter-spacing:-.03em}
-.b-name{display:flex;align-items:baseline;gap:.28em}.b-tag{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.nav.scrolled .brand{font-size:17px}
-.nav.scrolled .b-tag{display:none}
+/* Wordmark: the logo mark and the name on one line, centred on each other. It sets in the headline's own soft Fraunces and,
+   once the page scrolls, eases down in size (a scale, not a font-size change, so it never reflows or blurs). */
+.brand{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink-deep);font:500 23px/1 var(--serif);font-optical-sizing:auto;font-variation-settings:"SOFT" 80,"WONK" 0;letter-spacing:-.028em;transform-origin:left center;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.b-name{display:flex;align-items:center;gap:.26em}
+.nav.scrolled .brand{transform:scale(.9)}
 
 /* ---------- Hero ---------- */
 .hero{--sw:clamp(560px,61vw,940px);--sr:max(28px,calc((100% - 1560px)/2 - 1.2vw));
@@ -477,7 +485,10 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
 @media (max-width:720px){
   html{scroll-padding-top:64px}
   .wrap{padding:0 20px}
-  .nav-in{padding:12px 20px}
+  .nav-in{padding:14px 20px}
+  .nav.scrolled .nav-in{padding-top:9px;padding-bottom:9px}
+  .brand{font-size:21px}
+  .b-logo{width:28px}
   .toplink{display:none}
   .nav-right{gap:10px}
   .hero{padding:104px 0 56px}
@@ -530,7 +541,8 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
   .hero-copy,.quick{min-width:0}
   .qpill{white-space:normal;text-align:center;max-width:100%}
   .nav-in{padding-left:18px;padding-right:18px}
-  .brand{font-size:17px}
+  .brand{font-size:20px}
+  .b-logo{width:26px}
   .hero-in,.wrap,.foot-in{padding-left:18px;padding-right:18px}
   .hero h1{font-size:31px}
 }
@@ -633,8 +645,7 @@ section:has(+ #how){background:var(--bg)}   /* the section above stays solid, so
 .fb-name{font-size:20px}
 @media (max-width:720px){#how ~ .foot::before{top:-580px}}
 /* Brand logo mark, placed before the wordmark */
-.b-logo{flex:none;width:24px;height:auto;align-self:center;margin-right:2px}
-.nav.scrolled .b-logo{width:20px}
+.b-logo{flex:none;display:block;width:32px;height:auto;margin-right:.2em}
 
 /* ---------- Logo placements: a faint watermark on the sign-in art, the logo as the success badge, and a mark in the footer ---------- */
 .auth-art::after{content:"";position:absolute;right:-22px;top:-22px;width:170px;height:170px;background:url(/gallery/logo-mark.png) center/contain no-repeat;opacity:.13;pointer-events:none}

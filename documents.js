@@ -5,6 +5,7 @@ import PDFDocument from "pdfkit";
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, LevelFormat, AlignmentType,
   Footer, PageNumber, BorderStyle, ShadingType, HeadingLevel, TableLayoutType, TabStopType } from "docx";
 import { fileURLToPath } from "node:url";
+import { isTotalRow } from "./quality.js";
 
 const fontFile = (pkg, name) => fileURLToPath(new URL(`./node_modules/@fontsource/${pkg}/files/${pkg}-latin-${name}.woff`, import.meta.url));
 const FONTS = {
@@ -26,27 +27,35 @@ const blocks = d => (Array.isArray(d.blocks) ? d.blocks : []);
 const LABEL = /^([^:.;]{2,40}):\s+([\s\S]+)$/;
 const splitLabel = s => { const m = LABEL.exec(String(s ?? "")); return m ? [m[1] + ":", " " + m[2]] : null; };
 const str = v => String(v ?? "");
+// Right-to-left scripts (Arabic, Hebrew, Persian, Urdu...). Word files mark these paragraphs, runs and tables as right-to-left.
+const isRtl = s => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(str(s));
 
 // ---------------- Word ----------------
 const W = 9638; // A4 content width in DXA with 2 cm margins
+const fontOf = n => ({ ascii: n, hAnsi: n, cs: "Arial" }); // cs = the font Word uses for Arabic, Hebrew and other complex scripts
+const BOLD = { bold: true, boldComplexScript: true };
 export async function toDocx(d, themeName = "modern", opts = {}) {
   const t = THEMES[themeName] || THEMES.modern;
-  const run = (text, o = {}) => new TextRun({ text: str(text), ...o });
-  const kids = [
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [run(d.title || "Document")] }),
-  ];
+  // One run per line, so line breaks inside a paragraph (a letter's address block) survive in Word.
+  const runs = (text, o = {}) => str(text).split(/\r?\n/).map((ln, i) => new TextRun({ text: ln, ...(isRtl(ln) ? { rightToLeft: true } : {}), ...(i ? { break: 1 } : {}), ...o }));
+  const run = (text, o = {}) => runs(text, o)[0];
+  const para = (text, po = {}, ro = {}) => new Paragraph({ ...(isRtl(text) ? { bidirectional: true } : {}), ...po, children: runs(text, ro) });
+  const kids = [];
+  if (!opts.letter) kids.push(para(d.title || "Document", { heading: HeadingLevel.TITLE })); // a letter has no title block: the file name comes from the title, the page starts with the sender
   for (const b of blocks(d)) {
-    if (b.type === "heading") kids.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [run(b.text)] }));
+    if (b.type === "heading") kids.push(para(b.text, { heading: HeadingLevel.HEADING_1 }));
     else if (b.type === "entry") { // job / education line: bold title, dates on the right, employer underneath; kept together with what follows
-      kids.push(new Paragraph({ keepNext: true, spacing: { before: 200, after: 0 }, tabStops: [{ type: TabStopType.RIGHT, position: W }],
-        children: [run(b.title, { bold: true, size: 23 }), ...(b.dates ? [run("\t" + b.dates, { color: t.muted, size: 20 })] : [])] }));
-      if (b.subtitle) kids.push(new Paragraph({ keepNext: true, spacing: { before: 0, after: 80 }, children: [run(b.subtitle, { color: t.muted, italics: true })] }));
+      kids.push(new Paragraph({ ...(isRtl(b.title) ? { bidirectional: true } : {}), keepNext: true, spacing: { before: 200, after: 0 }, tabStops: [{ type: TabStopType.RIGHT, position: W }],
+        children: [run(b.title, { ...BOLD, size: 23 }), ...(b.dates ? [run("\t" + b.dates, { color: t.muted, size: 20 })] : [])] }));
+      if (b.subtitle) kids.push(para(b.subtitle, { keepNext: true, spacing: { before: 0, after: 80 } }, { color: t.muted, italics: true }));
     }
-    else if (b.type === "bullets") for (const i of b.items || []) { const l = splitLabel(i); kids.push(new Paragraph({ numbering: { reference: "bul", level: 0 }, spacing: { after: 60 }, children: l ? [run(l[0], { bold: true }), run(l[1])] : [run(i)] })); }
+    else if (b.type === "bullets") for (const i of b.items || []) { const l = splitLabel(i); kids.push(new Paragraph({ ...(isRtl(i) ? { bidirectional: true } : {}), numbering: { reference: "bul", level: 0 }, spacing: { after: 60 }, children: l ? [...runs(l[0], BOLD), ...runs(l[1])] : runs(i) })); }
     else if (b.type === "table" && b.rows?.length) {
       const n = Math.max(...b.rows.map(r => r.length)), w = Math.floor(W / n);
       const edge = { style: BorderStyle.SINGLE, size: 4, color: "D5DBE0" };
+      const rtlTable = b.rows.some(r => (r || []).some(isRtl));
       kids.push(new Table({
+        ...(rtlTable ? { visuallyRightToLeft: true } : {}),
         width: { size: w * n, type: WidthType.DXA }, columnWidths: Array(n).fill(w), layout: TableLayoutType.FIXED,
         borders: { top: edge, bottom: edge, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: edge, insideVertical: { style: BorderStyle.NONE } },
         rows: b.rows.map((r, ri) => new TableRow({
@@ -55,29 +64,29 @@ export async function toDocx(d, themeName = "modern", opts = {}) {
             width: { size: w, type: WidthType.DXA },
             margins: { top: 90, bottom: 90, left: 120, right: 120 },
             shading: ri === 0 ? { type: ShadingType.CLEAR, fill: t.accent, color: "auto" } : ri % 2 === 0 ? { type: ShadingType.CLEAR, fill: t.soft, color: "auto" } : undefined,
-            children: [new Paragraph({ children: [run(r[i] ?? "", ri === 0 ? { bold: true, color: "FFFFFF" } : {})] })],
+            children: [para(r[i] ?? "", {}, ri === 0 ? { ...BOLD, color: "FFFFFF" } : isTotalRow(r) ? BOLD : {})],
           })),
         })),
       }));
       kids.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
-    } else kids.push(new Paragraph({ spacing: { after: 160, line: 300 }, children: [run(b.text)] }));
+    } else kids.push(para(b.text, { spacing: { after: 160, line: 300 } }));
   }
   return Packer.toBuffer(new Document({
     title: str(d.title || "Document"),
     styles: {
-      default: { document: { run: { font: t.wordBody, size: 22, color: t.ink } } },
+      default: { document: { run: { font: fontOf(t.wordBody), size: 22, sizeComplexScript: 22, color: t.ink } } },
       paragraphStyles: [
-        { id: "Title", name: "Title", basedOn: "Normal", run: { font: t.wordHead, size: 52, bold: true, color: t.accent },
+        { id: "Title", name: "Title", basedOn: "Normal", run: { font: fontOf(t.wordHead), size: 52, sizeComplexScript: 52, ...BOLD, color: t.accent },
           paragraph: { spacing: { before: 0, after: 320 }, keepNext: true, ...(opts.plain ? {} : { border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: t.accent, space: 8 } } }) } }, // plain (CV) = no decorative rule
-        { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: t.wordHead, size: 30, bold: true, color: t.accent },
+        { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: fontOf(t.wordHead), size: 30, sizeComplexScript: 30, ...BOLD, color: t.accent },
           paragraph: { spacing: { before: 360, after: 120 }, keepNext: true, outlineLevel: 0 } },
       ],
     },
     numbering: { config: [{ reference: "bul", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT, style: { run: { color: t.accent }, paragraph: { indent: { left: 540, hanging: 270 } } } }] }] },
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
-        new TextRun({ children: ["Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES], size: 18, color: t.muted }) ] })] }) },
+      ...(opts.letter ? {} : { footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
+        new TextRun({ children: ["Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES], size: 18, color: t.muted }) ] })] }) } }),
       children: kids,
     }],
   }));
@@ -92,12 +101,15 @@ export function toPdf(d, themeName = "modern", opts = {}) {
     for (const [k, v] of Object.entries(FONTS)) pdf.registerFont(k, v);
     const CW = pdf.page.width - 2 * M, bottom = () => pdf.page.height - 64;
 
-    if (!opts.plain) pdf.rect(0, 0, pdf.page.width, 10).fill(hex(t.accent)); // plain (CV) = no decorative bar or rule
-    pdf.y = 56;
-    pdf.font(t.headB).fontSize(26).fillColor(hex(t.accent)).text(str(d.title || "Document"), M, pdf.y, { width: CW, lineGap: 2 });
-    pdf.moveDown(0.5);
-    if (!opts.plain) pdf.moveTo(M, pdf.y).lineTo(M + 56, pdf.y).lineWidth(3).stroke(hex(t.accent));
-    pdf.moveDown(1);
+    if (!opts.plain && !opts.letter) pdf.rect(0, 0, pdf.page.width, 10).fill(hex(t.accent)); // plain (CV) and letters = no decorative bar or rule
+    if (opts.letter) pdf.y = 64; // a letter starts straight with the sender: no title block
+    else {
+      pdf.y = 56;
+      pdf.font(t.headB).fontSize(26).fillColor(hex(t.accent)).text(str(d.title || "Document"), M, pdf.y, { width: CW, lineGap: 2 });
+      pdf.moveDown(0.5);
+      if (!opts.plain) pdf.moveTo(M, pdf.y).lineTo(M + 56, pdf.y).lineWidth(3).stroke(hex(t.accent));
+      pdf.moveDown(1);
+    }
 
     for (const b of blocks(d)) {
       if (b.type === "heading") {
@@ -132,16 +144,17 @@ export function toPdf(d, themeName = "modern", opts = {}) {
         const n = Math.max(...b.rows.map(r => r.length)), w = CW / n;
         const drawRow = (r, ri) => {
           const cells = Array.from({ length: n }, (_, i) => str(r[i] ?? ""));
-          pdf.font(ri === 0 ? "SansB" : "Sans").fontSize(9.5);
+          const bold = ri === 0 || isTotalRow(r); // the Total row of a table is bold
+          pdf.font(bold ? "SansB" : "Sans").fontSize(9.5);
           const h = Math.max(...cells.map(c => pdf.heightOfString(c, { width: w - 16 }))) + 14;
-          return { cells, h, ri };
+          return { cells, h, ri, bold };
         };
-        const place = ({ cells, h, ri }) => {
+        const place = ({ cells, h, ri, bold }) => {
           const y = pdf.y;
           if (ri === 0) pdf.rect(M, y, CW, h).fill(hex(t.accent));
           else if (ri % 2 === 0) pdf.rect(M, y, CW, h).fill(hex(t.soft));
           if (ri > 0) pdf.moveTo(M, y + h).lineTo(M + CW, y + h).lineWidth(0.5).stroke("#D5DBE0");
-          cells.forEach((c, i) => pdf.fillColor(ri === 0 ? "#FFFFFF" : hex(t.ink)).font(ri === 0 ? "SansB" : "Sans").fontSize(9.5).text(c, M + i * w + 8, y + 7, { width: w - 16 }));
+          cells.forEach((c, i) => pdf.fillColor(ri === 0 ? "#FFFFFF" : hex(t.ink)).font(bold ? "SansB" : "Sans").fontSize(9.5).text(c, M + i * w + 8, y + 7, { width: w - 16 }));
           pdf.x = M; pdf.y = y + h;
         };
         const head = drawRow(b.rows[0], 0);
@@ -157,7 +170,7 @@ export function toPdf(d, themeName = "modern", opts = {}) {
     }
     // Page numbers once the page count is known.
     const range = pdf.bufferedPageRange();
-    for (let i = 0; i < range.count; i++) {
+    for (let i = 0; i < (opts.letter && range.count === 1 ? 0 : range.count); i++) { // a one-page letter has no page number
       pdf.switchToPage(range.start + i);
       pdf.page.margins.bottom = 0; // lets the footer sit in the margin without creating a new page
       pdf.font("Sans").fontSize(8.5).fillColor(hex(t.muted)).text(`Page ${i + 1} of ${range.count}`, M, pdf.page.height - 40, { width: CW, align: "right", lineBreak: false });

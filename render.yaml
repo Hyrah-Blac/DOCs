@@ -19,12 +19,17 @@ services:
         value: "150"
       - key: APP_URL
         sync: false   # https://<your-service>.onrender.com, the exact address users visit
+      # Free-tier Gemini keys work, but Google may use submitted content to improve its products; the privacy page says so. A paid (billing-enabled) key removes that and raises the quota; if you switch, update the privacy page.
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
         sync: false   # optional, defaults to gemini-2.5-flash
       - key: GEMINI_FALLBACK_MODEL
         sync: false   # optional: tried automatically if the main model is retired or keeps failing
+      - key: VERIFY_PASS
+        value: auto   # auto = a second AI check of the draft against the original when the source is a picture or PDF, or when a figure does not match; always = every document; off = never (saves quota on the free tier)
+      - key: GEMINI_MAX_OUTPUT_TOKENS
+        value: "32768"   # longest answer the AI may write; keep at or below your models' limit (Gemini 2.5 models allow 65536, older ones only 8192)
       - key: GEMINI_CV_MODEL
         sync: false   # optional: a stronger model used only for the CV task (for example gemini-2.5-pro); falls back to GEMINI_MODEL if it fails
       - key: DAILY_JOB_CAP
