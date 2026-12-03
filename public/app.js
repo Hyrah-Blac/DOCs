@@ -454,23 +454,40 @@ async function openPreview(id, j, opener) {
   dlg.addEventListener("close", () => { dlg.remove(); opener?.focus(); });
   dlg.showModal(); close.focus();
 }
+// Notes box: no resize grip; it grows smoothly with the text and scrolls only once it hits its max height.
+function autosize(el) {
+  if (!el || !el.offsetParent) return;                  // hidden: nothing to measure yet
+  const prev = el.getBoundingClientRect().height, cs = getComputedStyle(el);
+  const cap = parseFloat(cs.maxHeight) || Infinity, edge = el.offsetHeight - el.clientHeight;
+  el.style.transition = "none"; el.style.height = "auto";
+  const want = Math.min(el.scrollHeight + edge, cap);
+  el.style.height = prev + "px"; void el.offsetHeight;  // restore, then animate to the new height
+  el.style.transition = ""; el.style.height = want + "px";
+  el.classList.toggle("capped", el.scrollHeight + edge > cap);
+}
+const notesEl = $("#notes");
+notesEl.addEventListener("input", () => autosize(notesEl));
+window.addEventListener("resize", () => autosize(notesEl));
+document.addEventListener("change", () => requestAnimationFrame(() => autosize(notesEl)));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => autosize(notesEl));
+requestAnimationFrame(() => autosize(notesEl));
+
 function resetForm() {
   picBox.clear(); docBox.clear(); { const el = $("#sig"); el.value = ""; el.dispatchEvent(new Event("change")); }
-  $("#notes").value = ""; $("#pgn").value = ""; $("#prev").innerHTML = ""; $("#out").innerHTML = "";
+  $("#notes").value = ""; autosize($("#notes")); $("#pgn").value = ""; $("#prev").innerHTML = ""; $("#out").innerHTML = "";
   document.querySelectorAll("input[name=t]").forEach(r => (r.checked = false));
   state.task = null; state.files = []; state.docs = []; state.sig = null; state.sigCleaned = false; store.del(JOB_KEY); dropDraft(); clearFiles();
   $("#imgForm").classList.add("hide"); $("#signForm").classList.add("hide"); $("#go").classList.add("hide");
   tick(); $("#start").scrollIntoView({ behavior: "smooth" });
 }
 
-// Dark mode follows the device. The sign-in form is drawn by Clerk, so it takes its palette from here (read once at load).
-const DARK = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-const CLERK_LOOK = { variables: { colorPrimary: themeVar("--ink"), colorText: themeVar("--ink"), colorBackground: themeVar("--bg"), ...(DARK ? { colorNeutral: themeVar("--ink"), colorTextOnPrimaryBackground: themeVar("--paper"), colorInputBackground: themeVar("--soft"), colorInputText: themeVar("--ink"), colorDanger: themeVar("--danger") } : {}), borderRadius: "0.875rem", fontFamily: "Figtree, system-ui, sans-serif" },
+// The sign-in form is drawn by Clerk, so it takes its palette from the site tokens here (read once at load).
+const CLERK_LOOK = { variables: { colorPrimary: themeVar("--ink"), colorText: themeVar("--ink"), colorBackground: themeVar("--bg"), colorDanger: themeVar("--ink"), borderRadius: "0.875rem", fontFamily: "Figtree, system-ui, sans-serif" },
   elements: { userButtonAvatarBox: { backgroundColor: themeVar("--ink"), color: themeVar("--bg") }, avatarBox: { backgroundColor: themeVar("--ink"), color: themeVar("--bg") } } };
 
-const AUTH_INK = DARK ? "#e7eee9" : "#243b33", AUTH_PAPER = DARK ? "#17211d" : "#fcfbf6", AUTH_BG = DARK ? "#1e2b26" : "#f5f5ef",
-  AUTH_LINE = DARK ? "rgba(231,238,233,.15)" : "rgba(36,59,51,.15)", AUTH_LINE_STRONG = DARK ? "rgba(231,238,233,.30)" : "rgba(36,59,51,.30)",
-  AUTH_MUTED = DARK ? "rgba(231,238,233,.76)" : "rgba(36,59,51,.76)", AUTH_RING = DARK ? "0 0 0 3px rgba(231,238,233,.14)" : "0 0 0 3px rgba(36,59,51,.10)";
+const AUTH_INK = "#455D58", AUTH_PAPER = "#fdfbf8", AUTH_BG = "#f4efe6",
+  AUTH_LINE = "rgba(69,93,88,.15)", AUTH_LINE_STRONG = "rgba(69,93,88,.30)",
+  AUTH_MUTED = "rgba(69,93,88,.76)", AUTH_RING = "0 0 0 3px rgba(69,93,88,.10)";
 // 16px fields on touch screens so iOS Safari never zooms into the sign-in form
 const AUTH_FIELD_SIZE = (typeof matchMedia === "function" && matchMedia("(pointer:coarse)").matches) ? "16px" : "14px";
 const AUTH_LOOK = { ...CLERK_LOOK, layout: { unsafe_disableDevelopmentModeWarnings: true, socialButtonsVariant: "blockButton" },
@@ -486,7 +503,7 @@ const AUTH_LOOK = { ...CLERK_LOOK, layout: { unsafe_disableDevelopmentModeWarnin
     buttonArrowIcon: { display: "none" },
     socialButtonsBlockButton: { height: "44px", borderRadius: "12px", boxShadow: "none", backgroundColor: AUTH_PAPER, border: "1px solid " + AUTH_LINE_STRONG, "&:hover": { backgroundColor: AUTH_BG } },
     socialButtonsBlockButtonText: { fontSize: "13px", fontWeight: 550 },
-    formFieldAction: { fontSize: "12px" }, identityPreview: { borderRadius: "12px" }, alert: { borderRadius: "12px" } } };
+    formFieldAction: { fontSize: "12px" }, formFieldErrorText: { color: AUTH_INK, fontWeight: 600 }, formFieldWarningText: { color: AUTH_INK, fontWeight: 600 }, identityPreview: { borderRadius: "12px" }, alert: { borderRadius: "12px" } } };
 
 // Account: a minimal silhouette avatar (see styles.css) with a small menu (manage account, sign out)
 function mountAccount() {
@@ -622,7 +639,7 @@ async function restoreDraft() {
     const [pics, docs, sigs] = await Promise.all([takeKey("current"), takeKey("docs"), takeKey("sig")]);
     if (d.task) { const r = document.querySelector(`input[name=t][value="${d.task}"]`); if (r) { r.checked = true; r.dispatchEvent(new Event("change")); } }
     if (d.fmt) { const f = document.querySelector(`input[name=f][value="${d.fmt}"]`); if (f) f.checked = true; }
-    $("#notes").value = d.notes || ""; $("#pgn").value = d.pgn || "";
+    $("#notes").value = d.notes || ""; autosize($("#notes")); $("#pgn").value = d.pgn || "";
     for (const [id, v] of [["#pg", d.pg], ["#pos", d.pos], ["#sz", d.sz]]) if (v) $(id).value = v;
     $("#clean").checked = d.clean !== false;
     let got = !!(d.task || (d.notes || "").trim());
