@@ -77,8 +77,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 
 /* Wordmark: name on one line, tagline underneath. The tagline never widens the name. */
 .brand{display:inline-flex;flex-direction:column;align-items:flex-start;gap:7px;text-decoration:none;color:var(--ink);font:500 18px/1 var(--serif);letter-spacing:-.03em}
-.b-name{display:flex;align-items:baseline;gap:.28em}
-.b-tag{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.b-name{display:flex;align-items:baseline;gap:.28em}.b-tag{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .nav.scrolled .brand{font-size:17px}
 .nav.scrolled .b-tag{display:none}
 
@@ -125,6 +124,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 .auth-art{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:390px;padding:30px;background:linear-gradient(180deg,rgb(var(--bg-rgb)/.05) 35%,rgb(var(--bg-rgb)/.76) 100%),url(/gallery/paper-waves.webp) center/cover no-repeat,var(--sage);color:var(--ink)}
 .art-title{max-width:12ch;font:400 var(--t-card)/1.04 var(--serif);letter-spacing:-.02em;word-spacing:.12em;font-optical-sizing:auto;font-variation-settings:"SOFT" 80}
 .art-note{font-size:var(--t-cap);line-height:1.5;color:var(--muted)}
+.art-title,.art-note{text-shadow:0 1px 16px rgb(var(--bg-rgb)/.75)}
 .auth-main{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:clamp(30px,4vw,50px)}
 .auth-tabs{display:flex;gap:20px;margin-bottom:24px;border-bottom:1px solid var(--line)}
 .auth-tabs button{margin-bottom:-1px;padding:0 0 11px;border:0;border-bottom:1px solid transparent;background:none;color:var(--muted);font:550 var(--t-ui)/1 var(--sans);cursor:pointer;transition:color .2s,border-color .2s}
@@ -138,10 +138,20 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 #auth-box .cl-socialButtonsBlockButton,#auth-box .cl-formButtonPrimary{box-shadow:none!important}
 #auth-box .cl-socialButtonsBlockButton::after,#auth-box .cl-formButtonPrimary::after{display:none!important}
 #auth-box :focus-visible{outline:none!important}
+/* Clerk controls take the site's paper and hairline style: outline social button, paper fields, pill primary */
+#auth-box .cl-socialButtonsBlockButton{min-height:46px;border:1px solid var(--line-strong)!important;border-radius:999px!important;background:var(--paper)!important;color:var(--ink)!important;font-weight:550!important}
+#auth-box .cl-socialButtonsBlockButton:hover{border-color:var(--ink)!important}
+#auth-box .cl-formFieldInput{min-height:46px;background:var(--paper)!important;border:1px solid var(--line-strong)!important;border-radius:12px!important;color:var(--ink)!important}
+#auth-box .cl-formButtonPrimary{min-height:46px;border-radius:999px!important}
+#auth-box .cl-dividerLine{background:var(--line)!important}
+#auth-box .cl-dividerText{color:var(--muted)!important}
+.auth-card:not(.hide){margin-bottom:32px}
 #auth-box .cl-formFieldInput:focus{border-color:var(--ink)!important;box-shadow:0 0 0 3px rgb(var(--ink-rgb)/.1)!important}
 #auth-box .cl-formButtonPrimary:focus-visible,#auth-box .cl-socialButtonsBlockButton:focus-visible{box-shadow:0 0 0 3px rgb(var(--ink-rgb)/.18)!important}
 
-#app{padding:clamp(22px,3.4vw,40px);background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+#app{position:relative;isolation:isolate;padding:clamp(22px,3.4vw,40px);background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+/* Faint paper-wave texture in the top corner of the workspace; sits behind the content and never intercepts clicks */
+#app::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:url(/gallery/paper-waves.webp) right top/cover no-repeat;mix-blend-mode:multiply;opacity:.2;-webkit-mask-image:radial-gradient(ellipse 72% 80% at 100% 0%,#000 22%,transparent 100%);mask-image:radial-gradient(ellipse 72% 80% at 100% 0%,#000 22%,transparent 100%)}
 .workspace-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 22px;padding:0 0 15px;border-bottom:1px solid var(--line)}
 .workspace-intro p:last-child{font-size:var(--t-cap);color:var(--muted)}
 .layout{display:block}
@@ -158,13 +168,14 @@ main#main{display:flex;flex-direction:column;min-width:0}
 .num{flex:none}
 .num::before{content:"0"}
 .views{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-.view{appearance:none;border:1px solid var(--line-strong);background:transparent;color:var(--ink);border-radius:999px;padding:9px 16px;font:600 var(--t-ui) var(--sans);cursor:pointer;transition:background-color .2s,color .2s}
+.view{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:9px 16px;font:600 var(--t-ui) var(--sans);cursor:pointer;transition:background-color .2s,color .2s}
 .view.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .view:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* ---------- Task choices ---------- */
 #tasks .group{margin:26px 0 10px;font-size:var(--t-micro);font-weight:650;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
 #tasks .group:first-child{margin-top:0}
+#tasks .group:not(:first-child){padding-top:22px;margin-top:34px;border-top:1px solid rgb(var(--ink-rgb)/.2)}
 .grid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:3px}
 label.opt{position:relative;display:block;min-width:0;cursor:pointer;transition:background-color .18s,border-color .18s}
 label.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
@@ -340,6 +351,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* ---------- How it works ---------- */
 .sect{padding:var(--space-section) 0;background:var(--bg)}
 .shead{margin-bottom:40px}
+/* A hand-drawn sage wave under the heading; the number in each step is set in the serif */
+.shead::after{content:"";display:block;width:min(240px,62%);height:12px;margin-top:20px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' fill='none'%3E%3Cpath d='M1 8C34 1 64 13 98 7S166 1 199 7s27 3 40-1' stroke='%23455D58' stroke-opacity='.45' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") left center/100% 100% no-repeat}
+.steps .sn{font:500 17px/1 var(--serif);letter-spacing:0;color:var(--ink)}
 .shead h2{max-width:16ch;font-size:var(--t-h2);line-height:1.08;letter-spacing:-.04em}
 .shead p{max-width:54ch;margin-top:14px;font-size:var(--t-lede);color:var(--muted)}
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
@@ -445,7 +459,7 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
 /* ---------- Responsive ---------- */
 @media (max-width:920px){
   .hero{padding:116px 0 36px}
-  .hero-in{grid-template-columns:1fr;gap:6px;min-height:0}
+  .hero-in{grid-template-columns:minmax(0,1fr);gap:6px;min-height:0}
   .hero-copy{max-width:520px}
   /* the photo drops under the copy, full width */
   .quick{position:relative;right:auto;top:auto;width:min(calc(100% + 60px),780px);justify-self:center;margin:0}
@@ -509,6 +523,8 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
   .recipe-save .fld{flex-basis:100%}
 }
 @media (max-width:390px){
+  .hero-copy,.quick{min-width:0}
+  .qpill{white-space:normal;text-align:center;max-width:100%}
   .nav-in{padding-left:18px;padding-right:18px}
   .brand{font-size:17px}
   .hero-in,.wrap,.foot-in{padding-left:18px;padding-right:18px}
@@ -573,13 +589,7 @@ a,button,label{-webkit-tap-highlight-color:transparent}
 .legal strong{color:var(--ink);font-weight:600}
 .legal a{text-underline-offset:3px}
 @media (max-width:720px){.legal{padding:104px 22px 56px}}
-/* ---------- Dark mode, premium pass ----------
-   Core tokens (--bg, --paper, --soft, --ink) stay exactly as above because app.js mirrors them for the sign-in widget.
-   This layer adds depth (raised surfaces, hairline highlights, deeper shadows), one quiet sage accent, and smoother states.
-   Light mode is untouched. */
-
-
-
+/* The site is light-only (color-scheme: light). Core tokens stay as above because app.js mirrors them for the sign-in widget. */
 
 
 
@@ -594,3 +604,23 @@ a,button,label{-webkit-tap-highlight-color:transparent}
   label.opt:active{scale:.985}
   .acct-menu:not([hidden]){animation:panel-in .2s cubic-bezier(.2,.7,.2,1) both}
 }
+/* WhatsApp steps aside (fades and slides down) when it would cover a field; it stays reachable once you scroll on. */
+.wa{transition:background-color .2s,color .2s,bottom .25s cubic-bezier(.2,.7,.2,1),opacity .22s ease,translate .28s cubic-bezier(.22,1,.36,1)}
+.wa.tuck{opacity:0;translate:0 14px;pointer-events:none}
+
+/* ---------- One picture behind "Simple from start to finish" and the footer (CSS only, no HTML change needed) ---------- */
+/* The picture lives on the footer and stretches UP behind the how-it-works section, which is transparent. */
+.foot{position:relative;isolation:auto;background:none;border-top:0}
+.foot::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;bottom:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgb(var(--bg-rgb)/.7) 0%,rgb(var(--bg-rgb)/.58) 50%,rgb(var(--bg-rgb)/.3) 80%,rgb(var(--bg-rgb)/.36) 100%),   /* soft cream wash keeps the text readable */
+    url("/gallery/footer-silk.webp") center/cover no-repeat,   /* your picture; if the file is missing, the sage gradient below shows */
+    linear-gradient(180deg,var(--bg) 0%,var(--soft) 55%,var(--sage-soft) 100%)}
+section:has(+ #how){background:var(--bg)}   /* the section above stays solid, so the picture starts exactly at the how-it-works heading */
+/* The picture lifts by about the height of the how-it-works section (measured: ~410px desktop, ~470px tablet, ~540px phone). */
+#how ~ .foot::before{top:-460px}
+@media (max-width:920px){#how ~ .foot::before{top:-500px}}
+#how.sect{background:linear-gradient(180deg,var(--bg) 0,rgb(var(--bg-rgb)/.55) 80px,rgb(var(--bg-rgb)/0) 170px)}   /* cream fades into the picture, no hard edge */
+.foot-bot{border-top-color:var(--line-strong)}
+.fb-name{font-size:20px}
+@media (max-width:720px){#how ~ .foot::before{top:-580px}}

@@ -759,6 +759,22 @@ if (waBtn) {
     waBtn.href = "https://wa.me/" + digits + "?text=" + encodeURIComponent("Hello Doc Helper, I need help with a document.");
     waBtn.hidden = false;
   }
+  // Tuck the button away while it would sit on top of something you are typing in, and bring it back once it is clear.
+  const waFields = "textarea,input:not([type=radio]):not([type=checkbox]):not([type=file]):not([type=hidden]),select,.drop";
+  let waTick = 0;
+  const waCheck = () => {
+    waTick = 0;
+    if (waBtn.hidden) return;
+    const b = waBtn.getBoundingClientRect(), pad = 8;
+    const hit = [...document.querySelectorAll(waFields)].some(el => {
+      const r = el.getBoundingClientRect();
+      return r.width && r.bottom > 0 && r.top < innerHeight && !(r.right < b.left - pad || r.left > b.right + pad || r.bottom < b.top - pad || r.top > b.bottom + pad);
+    });
+    waBtn.classList.toggle("tuck", hit);
+  };
+  const waSoon = () => { if (!waTick) waTick = requestAnimationFrame(waCheck); };
+  for (const ev of ["scroll", "resize", "input", "focusin", "focusout", "change", "transitionend"]) addEventListener(ev, waSoon, { passive: true, capture: true });
+  waSoon();
 }
 
 // ---------- share and library ----------
