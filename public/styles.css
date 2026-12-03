@@ -82,7 +82,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 .nav.scrolled .b-tag{display:none}
 
 /* ---------- Hero ---------- */
-.hero{--sw:clamp(560px,61vw,940px);--sr:max(-1.2vw,calc((100% - 1560px)/2 - 1.2vw));
+.hero{--sw:clamp(560px,61vw,940px);--sr:max(28px,calc((100% - 1560px)/2 - 1.2vw));
   position:relative;isolation:isolate;overflow:hidden;padding:132px 0 88px;background:var(--bg)}
 /* Paper waves sweep up from the bottom-left corner and fade out. */
 .hero::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;bottom:0;width:min(66%,1000px);height:100%;
@@ -104,13 +104,17 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,transparent 4%,rgb(0 0 0/.4) 17%,#000 36%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 15%,#000 58%,rgb(0 0 0/.55) 80%,transparent 100%);
   mask-image:linear-gradient(90deg,transparent 0%,transparent 4%,rgb(0 0 0/.4) 17%,#000 36%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 15%,#000 58%,rgb(0 0 0/.55) 80%,transparent 100%);
   -webkit-mask-composite:source-in;mask-composite:intersect}
-.qpill{position:absolute;z-index:1;display:inline-flex;align-items:center;white-space:nowrap;padding:10px 20px;border-radius:999px;
-  background:var(--glass-bg);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--glass-edge);
-  color:var(--ink);text-decoration:none;font-size:var(--t-ui);font-weight:500;letter-spacing:.012em;line-height:1.3;
-  box-shadow:0 1px 0 var(--glass-hi) inset,0 8px 22px -10px rgb(var(--shadow-rgb)/.28);
+.qpill{position:absolute;z-index:1;display:inline-flex;align-items:center;gap:14px;white-space:normal;padding:14px 26px 14px 20px;border-radius:999px;
+  background:rgb(255 255 255/.9);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--glass-edge);
+  color:var(--ink);text-decoration:none;font-size:var(--t-body);font-weight:500;letter-spacing:.012em;line-height:1.3;
+  box-shadow:0 1px 0 var(--glass-hi) inset,0 12px 26px -12px rgb(var(--shadow-rgb)/.36);
   transition:box-shadow .25s ease,background-color .25s ease,scale .16s cubic-bezier(.2,.8,.2,1)}
 @media (hover:hover){.qpill:hover{background:var(--glass-bg-hover);box-shadow:0 1px 0 var(--glass-hi-hover) inset,0 14px 28px -12px rgb(var(--shadow-rgb)/.34)}}
 .qpill:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+/* Quick-start pills: a fine line icon beside two lines of text */
+.qi{flex:none;display:grid;place-items:center;width:28px;height:28px;color:#3f6f5c}
+.qi svg{display:block;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.qt{display:block;max-width:12.5em;text-align:left;text-wrap:balance}
 .q1{top:9%;left:3%} .q2{top:29%;left:1%} .q3{top:21%;left:67%} .q4{top:41%;left:66%}
 @media (min-width:921px) and (max-width:1280px){
   .qpill{font-size:13px;padding:8px 15px}
@@ -576,9 +580,13 @@ a,button,label{-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 /* ---------- Privacy and terms pages ---------- */
-.legal{max-width:720px;margin:0 auto;padding:136px 30px 72px}
+/* Header photo: a band across the top of the legal pages that fades into the cream page; the text starts below it */
+.legal,.legal-band{--legal-band:clamp(240px,30vw,360px)}
+.legal-band{position:absolute;top:0;left:0;right:0;height:var(--legal-band);z-index:-1;pointer-events:none;background:url(/gallery/legal-band.webp) center 35%/cover no-repeat}
+.legal-band::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,var(--bg) 100%)}
+.legal{max-width:720px;margin:0 auto;padding:calc(var(--legal-band) + 48px) 30px 72px}
 .legal h1{font-size:clamp(30px,4.5vw,41px);line-height:1.02;letter-spacing:-.05em}
-.legal .updated{margin-top:14px}
+.legal .updated{margin-top:14px;font-size:var(--t-cap);letter-spacing:.08em}
 .legal .intro{margin-top:22px;font-size:var(--t-lede);line-height:1.65;color:var(--muted)}
 .legal h2{margin:40px 0 10px;font-size:var(--t-done);letter-spacing:-.02em}
 .legal p,.legal li{font-size:var(--t-body);line-height:1.7;color:var(--muted)}
@@ -587,8 +595,8 @@ a,button,label{-webkit-tap-highlight-color:transparent}
 .legal li{margin-bottom:6px}
 .legal li::marker{color:var(--faint)}
 .legal strong{color:var(--ink);font-weight:600}
-.legal a{text-underline-offset:3px}
-@media (max-width:720px){.legal{padding:104px 22px 56px}}
+.legal a{text-decoration:none;font-weight:600;color:var(--ink)}
+@media (max-width:720px){.legal{padding:calc(var(--legal-band) + 32px) 22px 56px}}
 /* The site is light-only (color-scheme: light). Core tokens stay as above because app.js mirrors them for the sign-in widget. */
 
 
@@ -624,3 +632,12 @@ section:has(+ #how){background:var(--bg)}   /* the section above stays solid, so
 .foot-bot{border-top-color:var(--line-strong)}
 .fb-name{font-size:20px}
 @media (max-width:720px){#how ~ .foot::before{top:-580px}}
+/* Brand logo mark, placed before the wordmark */
+.b-logo{flex:none;width:24px;height:auto;align-self:center;margin-right:2px}
+.nav.scrolled .b-logo{width:20px}
+
+/* ---------- Logo placements: a faint watermark on the sign-in art, the logo as the success badge, and a mark in the footer ---------- */
+.auth-art::after{content:"";position:absolute;right:-22px;top:-22px;width:170px;height:170px;background:url(/gallery/logo-mark.png) center/contain no-repeat;opacity:.13;pointer-events:none}
+.done .badge{background:var(--sage-soft) url(/gallery/logo-mark.png) center/20px no-repeat}
+.done .badge svg{display:none}
+.fb-name::before{content:"";display:inline-block;width:20px;height:20px;margin-right:9px;vertical-align:-5px;background:url(/gallery/logo-mark.png) center/contain no-repeat}
