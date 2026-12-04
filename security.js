@@ -54,6 +54,7 @@ export function securityHeaders(req, res, next) {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups", // other sites cannot reach into this page; sign-in pop-ups still work
   });
   if (req.path.startsWith("/api/")) res.set("Cache-Control", "no-store"); // signatures and documents must never be cached
   next();
@@ -75,10 +76,10 @@ export function csrf(req, res, next) {
 
 // Fixed-window limiter. Signed-in requests are counted per user unless `byIp` is set; byIp adds a
 // second, per-address cap so one account cannot be multiplied across many sign-ups from one network.
-const hits = new Map();
+const hits = new Map(); let sweptAt = 0;
 export const limit = (name, { windowMs, max, byIp = false }) => (req, res, next) => {
   const now = Date.now(), key = name + ":" + (!byIp && req.uid ? req.uid : clientIp(req));
-  if (hits.size > 5000) for (const [k, e] of hits) if (e.resetAt <= now) hits.delete(k);
+  if (hits.size > 5000 && now - sweptAt > 30_000) { sweptAt = now; for (const [k, e] of hits) if (e.resetAt <= now) hits.delete(k); } // swept at most twice a minute, so a flood of new addresses cannot make every request scan the table
   let e = hits.get(key);
   if (!e || e.resetAt <= now) { e = { count: 0, resetAt: now + windowMs }; hits.set(key, e); }
   if (++e.count > max) {

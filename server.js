@@ -10,6 +10,7 @@ import { securityHeaders, csrf, limit, dailyOk, dailyLeft, anonId, checkFiles, a
 import { clerkMiddleware, getAuth } from "@clerk/express";
 import { connectDb, record, finish, history, clearHistory } from "./db.js";
 import { parseDoc, ungrounded, fixReceiptTotal, textLength, isTotalRow } from "./quality.js";
+import { MAX_PIXELS, TOO_BIG_IMAGE, assertSafeImage, makeUploadGate, makeLimiter } from "./guards.js";
 import { mountLibrary, keepOutput, replaceOutput, profileNotes, savedSignature } from "./library.js";
 import { toDocx, toPdf, themeFor, THEMES } from "./documents.js";
 import { extractText, textPart, isTextual, MAX_TEXT_CHARS } from "./extract.js";
@@ -263,11 +264,13 @@ async function signPdf(doc, sig, page, pos, size) {
   let pdf;
   if (doc.mimetype === "application/pdf") pdf = await PDFLib.load(doc.buffer);
   else {
+    await assertSafeImage(doc.buffer, userError(TOO_BIG_IMAGE));
     pdf = await PDFLib.create();
     const img = doc.mimetype === "image/png" ? await pdf.embedPng(doc.buffer) : await pdf.embedJpg(doc.buffer);
     const s = Math.min(595 / img.width, 842 / img.height), p = pdf.addPage([595, 842]);
     p.drawImage(img, { x: (595 - img.width * s) / 2, y: (842 - img.height * s) / 2, width: img.width * s, height: img.height * s });
   }
+  await assertSafeImage(sig.buffer, userError(TOO_BIG_IMAGE));
   const mark = sig.mimetype === "image/png" ? await pdf.embedPng(sig.buffer) : await pdf.embedJpg(sig.buffer);
   const pages = pdf.getPages();
   if (pages.length > 100) throw userError("That document has more than 100 pages. Split it into smaller files and try again.");
@@ -291,7 +294,8 @@ async function locateSignature(buf) {
   } catch { return null; }
 }
 async function cleanSignature(buf) {
-  const { data: up, info: u } = await sharp(buf).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).png().toBuffer({ resolveWithObject: true });
+  await assertSafeImage(buf, userError(TOO_BIG_IMAGE)); // a small file can describe a gigantic picture: the size is read from its header before anything is decoded
+  const { data: up, info: u } = await sharp(buf, { limitInputPixels: MAX_PIXELS }).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).png().toBuffer({ resolveWithObject: true });
   let img = sharp(up);
   const box = await locateSignature(up);
   if (box) {
@@ -393,6 +397,12 @@ setInterval(() => { for (const [id, j] of jobs) if (Date.now() - j.created > RET
 const heldBytes = () => { let n = 0; for (const j of jobs.values()) n += (j.buffer?.length || 0) + (j.pending || 0); return n; };
 const bytesOf = req => Object.values(req.files || {}).flat().reduce((n, f) => n + f.size, 0);
 const BUSY = "We’re busy right now. Please try again in a few minutes.";
+const heavy = makeLimiter(2, 8, userError(BUSY)); // reading Word and Excel files is CPU and memory heavy: two at a time, a short queue, then turned away
+const MAX_REQUEST_BYTES = 12 * 8 * 1048576 + 1048576; // the parser accepts at most 12 files of 8 MB, plus the form fields
+const uploadGate = makeUploadGate({ held: heldBytes, budget: MAX_BUFFERED_BYTES, maxRequest: MAX_REQUEST_BYTES, busy: BUSY });
+
+// A forgotten catch must never take the whole site down for everyone: log it and keep serving.
+process.on("unhandledRejection", e => log("error", "unhandled rejection", { error: String(e?.message || e) }));
 
 const app = express();
 app.disable("x-powered-by");
@@ -420,7 +430,7 @@ app.use("/api", (req, res, next) => {
   if (req.uid) req.who = req.uid;
   else {
     let c = cookieOf(req, "dh_v");
-    if (!c) { c = crypto.randomBytes(18).toString("base64url"); res.cookie("dh_v", c, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 864e5, path: "/api" }); }
+    if (!c) { c = crypto.randomBytes(18).toString("base64url"); res.cookie("dh_v", c, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", maxAge: 864e5, path: "/api" }); }
     req.who = "anon:" + c;
   }
   next();
@@ -452,7 +462,7 @@ const ANON_POOL_CAP = envInt("ANON_DAILY_POOL", 300), ANON_IP_CAP = envInt("ANON
 const ANON_LIMIT = { error: "You’ve used today’s free tries. Create a free account to keep going.", needsAccount: true };
 const anonGate = (req, res, next) => (req.uid || dailyLeft(ANON_POOL_CAP, req.ipKey, ANON_IP_CAP, "anon") ? next() : res.status(429).json(ANON_LIMIT)); // before the upload is read
 const MAX_FILES = 10;
-const files = upload.fields([{ name: "image", maxCount: MAX_FILES }, { name: "doc", maxCount: MAX_FILES }, { name: "sig", maxCount: 1 }]);
+const files = [uploadGate, upload.fields([{ name: "image", maxCount: MAX_FILES }, { name: "doc", maxCount: MAX_FILES }, { name: "sig", maxCount: 1 }])]; // the gate runs before any upload is read into memory
 // The AI request carries every picture and PDF inline, so their total (not just each file) has to stay under the provider's request limit.
 // Word, Excel and text files are sent as extracted text, so they do not count here (their text has its own limit). Runs after checkFiles, which sets the real type.
 const total = mb => (req, res, next) => {
@@ -469,12 +479,13 @@ app.post("/api/jobs", limit("jobs", { windowMs: 60_000, max: 5 }), perIp("jobs-i
   if (t.needsNotes && !notes) return res.status(400).json({ error: "Tell us what you need in the box." });
   if (!t.optionalPic && !pics.length) return res.status(400).json({ error: "Add at least one file first (PDF, Word, Excel, text, HTML, PNG, JPG or WebP, 8 MB each)." });
   if (t.optionalPic && !t.needsNotes && !pics.length && !notes) return res.status(400).json({ error: "Add a file, or type your details in the box." });
+  if (heldBytes() + bytesOf(req) > MAX_BUFFERED_BYTES) return res.status(503).json({ error: BUSY }); // checked before the costly reading below, not after
   // Word, Excel and text files are read here and sent to the AI as text. This happens before today's allowance is spent, so a file that can't be read costs nothing.
   try {
     let room = MAX_TEXT_CHARS;
     for (const p of pics) {
       if (!isTextual(p.mimetype)) continue;
-      Object.assign(p, await extractText(p)); p.buffer = null; // the original is not kept once its text is read
+      Object.assign(p, await heavy(() => extractText(p))); p.buffer = null; // the original is not kept once its text is read
       if ((room -= p.text.length) < 0) throw userError("Those files hold too much text for one document. Use fewer or shorter files.");
     }
   } catch (e) { return res.status(400).json({ error: e?.friendly ? e.message : "We couldn’t read one of those files. Check that it opens normally, then try again." }); }
@@ -571,6 +582,7 @@ app.get("/api/jobs/:id/download", limit("read", { windowMs: 60_000, max: 120 }),
   res.send(j.buffer);
 });
 
-mountLibrary(app, { needUser, limit, upload, checkFiles, OK });
+mountLibrary(app, { needUser, limit, upload: { fields: (...a) => [uploadGate, upload.fields(...a)] }, checkFiles, OK });
 app.use(errorHandler);
-app.listen(process.env.PORT || 3000, () => console.log("Running on http://localhost:" + (process.env.PORT || 3000)));
+const server = app.listen(process.env.PORT || 3000, () => console.log("Running on http://localhost:" + (process.env.PORT || 3000)));
+server.keepAliveTimeout = 120_000; server.headersTimeout = 125_000; // longer than the hosting proxy keeps idle connections open, so requests are never cut off mid-way (random 502 errors)

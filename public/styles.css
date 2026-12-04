@@ -24,7 +24,7 @@
   --t-micro:12px; --t-cap:13px; --t-ui:13px; --t-body:14px; --t-lede:14px;
   --t-h3:15px; --t-step:16px; --t-ct:18px; --t-done:20px; --t-card:22px; --t-h2:27px;
   --t-hero:clamp(34px,3.8vw,48px);
-  --quick-w:760; --quick-h:424;   /* hero.webp ratio: change here only if the picture changes */
+  --quick-w:1672; --quick-h:941;   /* see.webp ratio: change here only if the picture changes */
 
   --radius-card:18px;
   --radius-ctl:10px;
@@ -77,7 +77,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 .nav-in{max-width:1160px;margin:0 auto;padding:22px 30px;display:flex;align-items:center;justify-content:space-between;gap:20px;transition:padding .3s cubic-bezier(.2,.7,.2,1)}
 .nav.scrolled .nav-in{padding-top:12px;padding-bottom:12px}
 .nav-right{display:flex;align-items:center;justify-content:flex-end;gap:28px}
-.toplink{font-size:var(--t-body);font-weight:500;text-decoration:none;color:var(--muted);transition:color .2s}
+.toplink{font-size:var(--t-body);font-weight:500;text-decoration:none;color:var(--muted);transition:color .2s;padding:6px 0}
 @media (hover:hover){.toplink:hover{color:var(--ink-deep)}}
 /* The button in the bar: same ink as every other button, with a little depth. Hover turns it into a frosted outline. */
 .nav .btn.sm{padding:0 20px;letter-spacing:.015em;box-shadow:inset 0 1px 0 rgb(255 255 255/.16),0 1px 2px rgb(var(--shadow-rgb)/.22),0 10px 20px -12px rgb(var(--shadow-rgb)/.55);transition:background-color .2s,color .2s,border-color .2s,box-shadow .25s,opacity .2s,scale .16s cubic-bezier(.2,.8,.2,1)}
@@ -104,14 +104,13 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 .lede{max-width:39ch;margin-top:18px;font-size:var(--t-lede);line-height:1.6;color:var(--muted)}
 .cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:28px}
 
-/* Photograph with the quick-start pills floating on the empty wall around her.
-   multiply turns the white wall into the page cream; the mask feathers every edge. */
+/* The hero photograph is a transparent layer: the studio backdrop was re-graded to the page cream (--bg) and then made fully
+   transparent, the sculpture is opaque, and its soft shadow is a faint dark veil. Over the page it is exactly --bg with no edge,
+   box or tint; over the paper waves the sculpture sits in front of them and its shadow still darkens them. Anything touching the
+   frame fades out inside the file, so no mask or blend mode is needed. */
 .quick{position:absolute;right:var(--sr);width:var(--sw);aspect-ratio:var(--quick-w)/var(--quick-h);top:calc(50% - var(--sw)*var(--quick-h)/var(--quick-w)*.5 + 14px)}
 .quick::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url(/gallery/hero-soft.webp) center/100% 100% no-repeat;   /* tone, grain and multiply are baked into the file: no live filter or blend */
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,transparent 4%,rgb(0 0 0/.4) 17%,#000 36%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 15%,#000 58%,rgb(0 0 0/.55) 80%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0%,transparent 4%,rgb(0 0 0/.4) 17%,#000 36%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 15%,#000 58%,rgb(0 0 0/.55) 80%,transparent 100%);
-  -webkit-mask-composite:source-in;mask-composite:intersect}
+  background:url(/gallery/see.webp) center/100% 100% no-repeat}
 .qpill{position:absolute;z-index:1;display:inline-flex;align-items:center;gap:14px;white-space:normal;padding:14px 26px 14px 20px;border-radius:999px;
   background:rgb(255 255 255/.9);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--glass-edge);
   color:var(--ink);text-decoration:none;font-size:var(--t-body);font-weight:500;letter-spacing:.012em;line-height:1.3;
@@ -485,7 +484,7 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
 @media (max-width:720px){
   html{scroll-padding-top:64px}
   .wrap{padding:0 20px}
-  .nav-in{padding:14px 20px}
+  .nav-in{padding:10px 20px}
   .nav.scrolled .nav-in{padding-top:9px;padding-bottom:9px}
   .brand{font-size:21px}
   .b-logo{width:28px}
@@ -497,10 +496,8 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
   .cta-row{margin-top:22px}
   .cta-row .btn{flex:1 1 100%}
   /* photo band, then the pills stacked and overlapping its feathered bottom */
-  .quick{aspect-ratio:auto;width:calc(100% + 36px);margin:10px 0 0;padding:calc((100vw - 8px)*var(--quick-h)/var(--quick-w) - 40px) 18px 0;display:flex;flex-direction:column;gap:10px}
-  .quick::before{inset:0 0 auto 0;height:auto;aspect-ratio:var(--quick-w)/var(--quick-h);
-    -webkit-mask-image:linear-gradient(90deg,transparent 0%,transparent 6%,#000 30%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 26%,#000 52%,transparent 100%);
-    mask-image:linear-gradient(90deg,transparent 0%,transparent 6%,#000 30%,#000 88%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 26%,#000 52%,transparent 100%)}
+  .quick{aspect-ratio:auto;width:calc(100% + 36px);margin:10px 0 0;padding:calc((100vw - 8px)*var(--quick-h)/var(--quick-w) - 14px) 18px 0;display:flex;flex-direction:column;gap:10px}
+  .quick::before{inset:0 0 auto 0;height:auto;aspect-ratio:var(--quick-w)/var(--quick-h)}
   .qpill{position:static;justify-content:center;text-align:center;padding:11px 18px;background:var(--glass-bg-m);-webkit-backdrop-filter:none;backdrop-filter:none}
   .start{padding:26px 0 48px}
   .auth-card{grid-template-columns:1fr;max-width:500px;min-height:0}
