@@ -122,10 +122,17 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
 .qi{flex:none;display:grid;place-items:center;width:28px;height:28px;color:#3f6f5c}
 .qi svg{display:block;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .qt{display:block;max-width:12.5em;text-align:left;text-wrap:balance}
-.q1{top:9%;left:3%} .q2{top:29%;left:1%} .q3{top:21%;left:67%} .q4{top:41%;left:66%}
+/* Five shortcuts in two tidy columns that flank the sculpture: three on the open cream side, two on the glass side.
+   Each column is a flex stack, so pills share one left edge, one width and one gap; nothing is placed pill by pill. */
+.qcol{position:absolute;z-index:1;display:flex;flex-direction:column;gap:clamp(10px,2.6%,16px);width:27%;min-width:236px}
+.qa{left:4%;top:7%}
+.qb{right:1%;top:15%}
+.qcol .qpill{position:relative;width:100%;box-sizing:border-box;min-height:68px}
 @media (min-width:921px) and (max-width:1280px){
-  .qpill{font-size:13px;padding:8px 15px}
-  .q1{left:2%;top:8%} .q2{left:0;top:28%} .q3{left:63%;top:14%} .q4{left:62%;top:29%}
+  .qpill{font-size:13px;padding:8px 15px;gap:11px}
+  .qcol{width:33%;gap:10px}
+  .qcol .qpill{min-height:54px}
+  .qi,.qi svg{width:24px;height:24px}
 }
 
 /* ---------- Sign-in and workspace surfaces ---------- */
@@ -474,8 +481,12 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
   .hero-copy{max-width:520px}
   /* the photo drops under the copy, full width */
   .quick{position:relative;right:auto;top:auto;width:min(calc(100% + 60px),780px);justify-self:center;margin:0}
-  .qpill{font-size:13px;padding:8px 15px}
-  .q1{left:4%} .q2{left:3%} .q3{left:65%} .q4{left:64%}
+  .qpill{font-size:13px;padding:8px 15px;gap:11px}
+  .qcol{width:34%;gap:10px}
+  .qa{left:2%;top:6%}
+  .qb{top:12%}
+  .qcol .qpill{min-height:54px}
+  .qi,.qi svg{width:24px;height:24px}
   .auth-card{grid-template-columns:.78fr 1.22fr;min-height:360px}
   .auth-art{min-height:360px;padding:25px}
   .auth-main{padding:28px}
@@ -496,9 +507,14 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
   .cta-row{margin-top:22px}
   .cta-row .btn{flex:1 1 100%}
   /* photo band, then the pills stacked and overlapping its feathered bottom */
-  .quick{aspect-ratio:auto;width:calc(100% + 36px);margin:10px 0 0;padding:calc((100vw - 8px)*var(--quick-h)/var(--quick-w) - 14px) 18px 0;display:flex;flex-direction:column;gap:10px}
+  .quick{aspect-ratio:auto;width:calc(100% + 36px);margin:10px 0 0;padding:calc((100vw - 8px)*var(--quick-h)/var(--quick-w) - 14px) 18px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .quick::before{inset:0 0 auto 0;height:auto;aspect-ratio:var(--quick-w)/var(--quick-h)}
-  .qpill{position:static;justify-content:center;text-align:center;padding:11px 18px;background:var(--glass-bg-m);-webkit-backdrop-filter:none;backdrop-filter:none}
+  /* two-column tiles: icon over text, the fifth spans the full row */
+  .qcol{display:contents}
+  .qcol .qpill{position:static;width:auto;min-height:0;flex-direction:column;justify-content:flex-start;gap:8px;text-align:center;padding:14px 12px 13px;border-radius:22px;font-size:13px;background:var(--glass-bg-m);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .qcol .qt{max-width:none;text-align:center}
+  .qcol .qpill.q5{grid-column:1/-1;flex-direction:row;justify-content:center;gap:12px;padding:12px 16px;border-radius:999px}
+  .qcol .qpill.q5 .qt{max-width:none}
   .start{padding:26px 0 48px}
   .auth-card{grid-template-columns:1fr;max-width:500px;min-height:0}
   .auth-art{min-height:125px;padding:18px 21px;background-position:center 56%}
@@ -551,7 +567,7 @@ dialog.pv::backdrop{background:rgb(20 32 28/.4);-webkit-backdrop-filter:blur(6px
 .hero-copy h1,.hero-copy .lede,.hero-copy .cta-row,.qpill{animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards}
 .hero-copy .lede{animation-delay:.08s}
 .hero-copy .cta-row{animation-delay:.16s}
-.q1{animation-delay:.24s} .q2{animation-delay:.3s} .q3{animation-delay:.36s} .q4{animation-delay:.42s}
+.q1{animation-delay:.24s} .q2{animation-delay:.3s} .q3{animation-delay:.36s} .q4{animation-delay:.42s} .q5{animation-delay:.48s}
 .quick::before{animation:fade-in 1s ease-out backwards}
 .done{animation:rise .4s cubic-bezier(.2,.7,.2,1) backwards}
 .done .badge{animation:pop .5s cubic-bezier(.2,1.3,.4,1) .12s backwards}
