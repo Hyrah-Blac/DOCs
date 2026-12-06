@@ -1,7 +1,7 @@
 # Render Blueprint: creates the web service with these settings. Secret values are entered in the Render dashboard.
 services:
   - type: web
-    name: doc-helper
+    name: docuhelper
     runtime: node
     plan: free   # kept awake by an UptimeRobot check every 5 minutes
     region: oregon

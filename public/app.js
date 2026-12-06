@@ -1,4 +1,4 @@
-// Doc Helper front end. Talks to the same /api routes as before; no inline scripts, so the strict CSP still holds.
+// DocuHelper front end. Talks to the same /api routes as before; no inline scripts, so the strict CSP still holds.
 const $ = s => document.querySelector(s);
 const themeVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -756,7 +756,7 @@ const waBtn = document.getElementById("wa");
 if (waBtn) {
   const digits = (waBtn.dataset.number || "").replace(/\D/g, "");
   if (digits.length >= 8) {
-    waBtn.href = "https://wa.me/" + digits + "?text=" + encodeURIComponent("Hello Doc Helper, I need help with a document.");
+    waBtn.href = "https://wa.me/" + digits + "?text=" + encodeURIComponent("Hello DocuHelper, I need help with a document.");
     waBtn.hidden = false;
   }
   // Tuck the button away while it would sit on top of something you are typing in, and bring it back once it is clear.

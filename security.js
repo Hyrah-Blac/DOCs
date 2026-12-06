@@ -1,4 +1,4 @@
-// Security layer for Doc Helper, ported from the TrueNorth patterns:
+// Security layer for DocuHelper, ported from the TrueNorth patterns:
 // strict CSP + headers (HSTS always), origin (CSRF) check backed by Fetch Metadata,
 // rightmost-X-Forwarded-For client IP, sliding-window rate limits per user and per IP,
 // structured audit logs, generic error responses, byte-sniffed uploads (PDF, pictures, Word, Excel, text).
