@@ -64,9 +64,10 @@ export function securityHeaders(req, res, next) {
 // Fetch Metadata is a second, browser-enforced signal: a request the browser itself labels cross-site is never ours.
 export function csrf(req, res, next) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
-  if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).json({ error: "Invalid request origin" });
-  const origin = req.headers.origin;
-  if (!origin) return next();
+  // Browsers always label their requests. Only same-origin or typed-in navigation ("none") may pass without an Origin header.
+  const site = req.headers["sec-fetch-site"], origin = req.headers.origin;
+  if (site && site !== "same-origin" && site !== "none") return res.status(403).json({ error: "Invalid request origin" });
+  if (!origin) return site ? next() : res.status(403).json({ error: "Invalid request origin" }); // neither Origin nor Fetch Metadata: not a browser request, so it is refused
   try {
     const host = new URL(origin).host, app = process.env.APP_URL ? new URL(process.env.APP_URL).host : null;
     if (host === req.headers.host || host === app) return next();
@@ -123,7 +124,9 @@ export const shownName = n => String(n || "").replace(/[^\w .()+\-]+/g, "").trim
 // A small ZIP reader (Word and Excel files are ZIP containers). Sizes written in a ZIP can be false, so before any parser
 // (mammoth, ExcelJS) sees a file, every entry is inflated here under a hard size cap and compared with what the ZIP claims.
 // That is what stops a tiny upload that expands to gigabytes.
-const ZIP = { entries: 4000, entry: 20 << 20, total: { docx: 64 << 20, xlsx: 20 << 20 } };
+// `xml` caps the uncompressed size of the XML parts only (pictures are not parsed, so they may be larger). A small compressed file can
+// expand to many megabytes of XML, and the reading cost grows with that size, so the XML is capped before any parser runs.
+const ZIP = { entries: 4000, entry: 20 << 20, total: { docx: 64 << 20, xlsx: 20 << 20 }, xml: { docx: 8 << 20, xlsx: 8 << 20 } };
 export function zipEntries(b) {
   const low = Math.max(0, b.length - 65557);
   let e = -1;
@@ -162,11 +165,12 @@ async function officeKind(b) {
   if (!names.has("[Content_Types].xml")) return null;
   const kind = names.has("word/document.xml") ? "docx" : names.has("xl/workbook.xml") ? "xlsx" : null;
   if (!kind) return null; // some other ZIP (a PowerPoint, an archive): not supported
-  let total = 0;
+  let total = 0, xmlTotal = 0;
   for (const e of ents) {
     if (e.flags & 1) throw refuse("That file is password-protected. Remove the password, save it again, and add it again.");
     total += e.usize;
-    if (e.usize > ZIP.entry || total > ZIP.total[kind]) throw refuse(TOO_COMPLEX);
+    if (/\.xml$/i.test(e.name)) xmlTotal += e.usize;
+    if (e.usize > ZIP.entry || total > ZIP.total[kind] || xmlTotal > ZIP.xml[kind]) throw refuse(TOO_COMPLEX);
   }
   try { for (const e of ents) await zipRead(b, e); } // checks the real content of every part against the declared sizes
   catch { throw refuse("We couldn’t open that file. It may be damaged. Open it, save a fresh copy, and add that."); }

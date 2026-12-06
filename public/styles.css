@@ -649,3 +649,7 @@ section:has(+ #how){background:var(--bg)}   /* the section above stays solid, so
 .done .badge{background:var(--sage-soft) url(/gallery/logo-mark.png) center/20px no-repeat}
 .done .badge svg{display:none}
 .fb-name::before{content:"";display:inline-block;width:20px;height:20px;margin-right:9px;vertical-align:-5px;background:url(/gallery/logo-mark.png) center/contain no-repeat}
+
+/* Two-tone wordmark: "Docu" in the deep green, "Helper" in the logo mark's sage */
+.b-sub{color:#536E68}
+.fb-name{color:var(--ink-deep)}

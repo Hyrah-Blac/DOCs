@@ -408,6 +408,13 @@ const app = express();
 app.disable("x-powered-by");
 app.use(securityHeaders);
 app.use(csrf);
+// Every request has a body object, so a route that reads req.body never fails on a request without a form or JSON body.
+app.use((req, _res, next) => { req.body ??= {}; next(); });
+// Route handlers are async: a failure must always produce an answer, never a request that hangs.
+const guarded = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => {
+  log("error", "route failed", { requestId: req.id, error: String(e?.message || e) });
+  if (!res.headersSent) res.status(e?.friendly ? 400 : 500).json({ error: e?.friendly ? e.message : "Something went wrong. Please try again." });
+});
 app.get("/robots.txt", (_q, res) => res.type("text").send("User-agent: *\nDisallow: /api/\n"));
 app.get("/.well-known/security.txt", (_q, res) => process.env.SECURITY_CONTACT
   ? res.type("text").send(`Contact: mailto:${process.env.SECURITY_CONTACT}\nExpires: ${new Date(Date.now() + 365 * 864e5).toISOString()}\n`)
@@ -471,7 +478,11 @@ const total = mb => (req, res, next) => {
   next();
 };
 
-app.post("/api/jobs", limit("jobs", { windowMs: 60_000, max: 5 }), perIp("jobs-ip", 30), anonGate, files, checkFiles(OK), total(14), async (req, res) => {
+// Visitors may send at most 20 attempts an hour from one address. Failed attempts do not use up the free tries, so without this cap
+// a visitor could make the server read (and unpack) Word and Excel files again and again at no cost.
+const anonAttemptLimit = limit("jobs-anon", { windowMs: 3600_000, max: 20 });
+const anonAttempts = (req, res, next) => (req.uid ? next() : anonAttemptLimit(req, res, next));
+app.post("/api/jobs", limit("jobs", { windowMs: 60_000, max: 5 }), perIp("jobs-ip", 30), anonGate, anonAttempts, files, checkFiles(OK), total(14), guarded(async (req, res) => {
   const template = String(req.body.template || ""), format = String(req.body.format || "docx");
   const t = own(TEMPLATES, template), f = own(FORMATS, format), pics = req.files?.image || [];
   const notes = String(req.body.notes || "").trim().slice(0, 6000); // long enough for a pasted job description
@@ -508,7 +519,7 @@ app.post("/api/jobs", limit("jobs", { windowMs: 60_000, max: 5 }), perIp("jobs-i
     })
     .finally(() => { delete job.pending; });
   res.json({ id });
-});
+}));
 
 app.post("/api/clean-signature", limit("clean", { windowMs: 60_000, max: 10 }), perIp("clean-ip", 20), needUser, files, checkFiles(OK), async (req, res) => {
   const sig = req.files?.sig?.[0];
@@ -520,7 +531,7 @@ app.post("/api/clean-signature", limit("clean", { windowMs: 60_000, max: 10 }), 
 });
 
 const POSITIONS = new Set(["bottom-right", "bottom-left", "bottom-center", "middle-right", "middle-left", "top-right"]);
-app.post("/api/sign", limit("sign", { windowMs: 60_000, max: 20 }), perIp("sign-ip", 30), needUser, files, checkFiles(OK), total(30), async (req, res) => {
+app.post("/api/sign", limit("sign", { windowMs: 60_000, max: 20 }), perIp("sign-ip", 30), needUser, files, checkFiles(OK), total(30), guarded(async (req, res) => {
   const docs = req.files?.doc || [];
   let sig = req.files?.sig?.[0];
   if (!sig && req.body.useSavedSignature === "1") sig = await savedSignature(req.uid).catch(() => null) || undefined;
@@ -543,7 +554,7 @@ app.post("/api/sign", limit("sign", { windowMs: 60_000, max: 20 }), perIp("sign-
   keepOutput(req.uid, { ...out, kind: "sign" }).catch(e => log("error", "keeping signed output failed", { error: String(e.message) }));
   record({ clerkId: req.uid, kind: "sign", status: "done", title });
   res.json({ id });
-});
+}));
 
 app.get("/api/jobs/:id", limit("read", { windowMs: 60_000, max: 120 }), (req, res) => {
   const j = jobs.get(req.params.id);
@@ -582,7 +593,7 @@ app.get("/api/jobs/:id/download", limit("read", { windowMs: 60_000, max: 120 }),
   res.send(j.buffer);
 });
 
-mountLibrary(app, { needUser, limit, upload: { fields: (...a) => [uploadGate, upload.fields(...a)] }, checkFiles, OK });
+mountLibrary(app, { needUser, limit, upload: { fields: (...a) => [uploadGate, upload.fields(...a)] }, checkFiles, OK, templates: Object.keys(TEMPLATES), formats: Object.keys(FORMATS) });
 app.use(errorHandler);
 const server = app.listen(process.env.PORT || 3000, () => console.log("Running on http://localhost:" + (process.env.PORT || 3000)));
 server.keepAliveTimeout = 120_000; server.headersTimeout = 125_000; // longer than the hosting proxy keeps idle connections open, so requests are never cut off mid-way (random 502 errors)

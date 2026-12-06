@@ -94,7 +94,7 @@ export async function sweepExpired() {
   return old.length;
 }
 
-export function mountLibrary(app, { needUser, limit, upload, checkFiles, OK }) {
+export function mountLibrary(app, { needUser, limit, upload, checkFiles, OK, templates = [], formats = [] }) {
   const guard = (_req, res, next) => (ready() ? next() : res.status(503).json({ error: NO_DB }));
   const read = limit("lib-read", { windowMs: 60_000, max: 60 });
   const write = limit("lib-write", { windowMs: 60_000, max: 20 });
@@ -160,6 +160,8 @@ export function mountLibrary(app, { needUser, limit, upload, checkFiles, OK }) {
     const name = clip(req.body?.name, 80), template = clip(req.body?.template, 20), format = clip(req.body?.format, 5), notes = clip(req.body?.notes, 6000);
     if (!name) return res.status(400).json({ error: "Give your recipe a name." });
     if (!template) return res.status(400).json({ error: "Choose a task first." });
+    // Only the tasks and formats the server actually offers are stored, so a recipe can never carry arbitrary values.
+    if (!templates.includes(template) || !formats.includes(format)) return res.status(400).json({ error: "That task or format isn’t available. Choose one from the list." });
     if ((await Recipe.countDocuments({ clerkId: req.uid })) >= MAX_RECIPES) return res.status(400).json({ error: `You can save up to ${MAX_RECIPES} recipes. Delete one to add another.` });
     const r = await Recipe.create({ clerkId: req.uid, name, template, format, notes });
     audit(req, "recipe.create");
