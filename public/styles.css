@@ -41,7 +41,7 @@
 
 /* ---------- Base ---------- */
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgb(var(--ink-rgb)/.28) transparent}
-html{scroll-behavior:smooth;scroll-padding-top:76px;scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding-top:76px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-body)/1.55 var(--sans);-webkit-font-smoothing:antialiased}
 h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;line-height:1.04;letter-spacing:-.02em;font-optical-sizing:auto;font-variation-settings:"SOFT" 80,"WONK" 0;text-wrap:balance}
 p{margin:0;line-height:1.6;text-wrap:pretty}
@@ -669,3 +669,161 @@ section:has(+ #how){background:var(--bg)}   /* the section above stays solid, so
 /* Two-tone wordmark: "Docu" in the deep green, "Helper" in the logo mark's sage */
 .b-sub{color:#536E68}
 .fb-name{color:var(--ink-deep)}
+/* ---------- Premium polish: hero shortcut pills and the workspace panel ----------
+   Same two colours, same fonts, no new sizes. Only depth, easing and finish change.
+   Everything here is one block, so deleting it restores the previous look exactly. */
+:root{--ease-out:cubic-bezier(.22,1,.36,1)}
+
+/* Pills: soft rounded rectangles in warm frosted cream, a hairline ring, layered shadows, and an icon in a quiet circle.
+   No arrow and no divider. Hover fills only the icon circle with green; the pill itself never changes. */
+.qpill{
+  --tile:36px;
+  --pill-bg:linear-gradient(180deg,rgb(255 253 249/.9),rgb(250 247 242/.72));
+  --pill-shadow:
+    0 0 0 1px rgb(var(--ink-rgb)/.06),
+    0 1px 0 rgb(255 255 255/.9) inset,
+    0 2px 5px -2px rgb(var(--shadow-rgb)/.1),
+    0 14px 28px -14px rgb(var(--shadow-rgb)/.28),
+    0 32px 48px -32px rgb(var(--shadow-rgb)/.18);
+  gap:14px;padding:11px 26px 11px 12px;border-radius:22px;
+  background:var(--pill-bg);
+  border:1px solid rgb(255 255 255/.8);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:var(--pill-shadow);
+  animation-duration:.95s;animation-timing-function:var(--ease-out);
+  transition:scale .2s var(--ease-out)}
+.qt{font-weight:500;letter-spacing:.008em}
+.qi{width:var(--tile);height:var(--tile);border-radius:50%;color:var(--ink);background:var(--sage-soft);
+  box-shadow:0 0 0 1px rgb(var(--ink-rgb)/.06) inset;
+  transition:background-color .35s ease,color .35s ease}
+.qi svg{width:calc(var(--tile)*.55);height:calc(var(--tile)*.55);stroke-width:1.6}
+@media (hover:hover){
+  .qpill:hover{background:var(--pill-bg);box-shadow:var(--pill-shadow)}
+  .qpill:hover .qi{background:var(--ink);color:var(--paper)}
+}
+
+/* Fluid sizing and exact placement on tablets and desktops.
+   Size: height, text, icon circle and corner radius grow smoothly with the screen, so nothing jumps at a breakpoint.
+   Place: both columns form one cluster anchored to the bottom right of the picture. The cluster ends 5% in from the right
+   edge, the two columns sit a fixed 12px apart, and they share one bottom line, so the tall column and the short column
+   always finish together. */
+@media (min-width:721px){
+  .quick{--pill-h:clamp(56px,calc(2.88vw + 26.5px),68px);--pill-gap:10px;
+    --col-w:max(236px,27%);--cl-gap:12px;--cl-right:5%;--cl-bottom:4%}
+  .qcol{gap:var(--pill-gap);width:var(--col-w);min-width:0}
+  .qb{right:var(--cl-right);left:auto;top:auto;bottom:var(--cl-bottom)}
+  .qa{right:calc(var(--cl-right) + var(--col-w) + var(--cl-gap));left:auto;top:auto;bottom:var(--cl-bottom)}
+  .qpill{--tile:clamp(34px,calc(var(--pill-h) - 26px),40px);
+    font-size:clamp(13px,calc(.2vw + 11px),14px);
+    padding:8px 24px 8px calc((var(--pill-h) - var(--tile))/2);   /* the circle sits evenly inset: same space above, below and to its left */
+    border-radius:calc(var(--pill-h)*.33)}
+  .qcol .qpill{min-height:var(--pill-h)}
+  .qt{max-width:11em}
+}
+@media (min-width:721px) and (max-width:1280px){.quick{--col-w:max(236px,33%)}}
+@media (min-width:721px) and (max-width:920px){.quick{--col-w:max(236px,34%)}}
+/* Narrow desktops: the subtitle wraps a little earlier so it never touches the left pills */
+@media (min-width:921px) and (max-width:1100px){.lede{max-width:32ch}}
+
+/* Phones: all five tiles share one shape and one cream, the last one included */
+@media (max-width:720px){
+  .qcol .qpill{--pill-bg:linear-gradient(180deg,rgb(255 253 249/.95),rgb(251 249 244/.9));--tile:34px;border-radius:22px;background:var(--pill-bg);box-shadow:var(--pill-shadow);
+    padding:12px 10px 11px;gap:6px}
+  .qcol .qpill.q5{border-radius:22px}
+  .qcol .qt{max-width:10.5em}   /* the four stacked tiles always break into two even lines */
+  /* Even vertical rhythm on phones: about 24px between the button and the sculpture, 16px between the sculpture and the tiles,
+     10px between tiles, and about 50px before the workspace card. The tiles are also a little more compact. */
+  .quick{margin-top:-8px;padding-top:calc((100vw - 8px)*var(--quick-h)/var(--quick-w) - 5px)}
+  .hero{padding-bottom:24px}
+}
+.qpill:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media (max-width:1280px){.qi{width:34px;height:34px}.qi svg{width:20px;height:20px}.qpill{padding:8px 18px 8px 10px}}
+
+/* Workspace panel: finer edge, deeper but softer shadow, a touch more radius */
+#app{
+  border:1px solid rgb(var(--ink-rgb)/.09);border-radius:22px;
+  background:linear-gradient(180deg,#fefdfb,var(--paper) 140px);
+  box-shadow:
+    0 1px 0 rgb(255 255 255/.95) inset,
+    0 2px 6px -2px rgb(var(--shadow-rgb)/.07),
+    0 26px 56px -34px rgb(var(--shadow-rgb)/.3),
+    0 64px 90px -64px rgb(var(--shadow-rgb)/.2)}
+.workspace-intro{border-bottom-color:rgb(var(--ink-rgb)/.1)}
+.card{border-top-color:rgb(var(--ink-rgb)/.07)}
+
+/* Task rows and dropzone: calmer hover and selection, no hard borders */
+#tasks label.opt{border-radius:14px;
+  transition:background-color .3s ease,box-shadow .3s ease,scale .2s var(--ease-out)}
+#tasks label.opt:has(input:checked){background:var(--sage-soft);border-color:transparent;
+  box-shadow:0 0 0 1px rgb(var(--ink-rgb)/.16) inset,0 8px 18px -14px rgb(var(--shadow-rgb)/.5)}
+.drop{border-radius:14px;border-color:rgb(var(--ink-rgb)/.22);
+  transition:background-color .35s ease,border-color .35s ease,box-shadow .35s var(--ease-out)}
+@media (hover:hover){.drop:hover{box-shadow:0 14px 30px -22px rgb(var(--shadow-rgb)/.4)}}
+.view{transition:background-color .3s ease,color .3s ease,border-color .3s ease,box-shadow .3s ease,scale .2s var(--ease-out)}
+.view.on{box-shadow:0 8px 16px -10px rgb(var(--shadow-rgb)/.6)}
+
+/* Floating WhatsApp button: same ink, softer depth */
+.wa{box-shadow:0 1px 0 rgb(255 255 255/.18) inset,0 10px 22px -10px rgb(var(--shadow-rgb)/.55),0 22px 34px -24px rgb(var(--shadow-rgb)/.4)}
+/* ---------- Seamless blend pass ----------
+   Every picture now dissolves into the page cream with long, eased ramps (many stops, so there is no visible start line or
+   Mach band), and the faint wave texture is dithered so 8-bit banding rings cannot show. One block: delete it to undo. */
+
+/* 1. Hero: the waves and the sculpture's shadow used to be cut by the hero's bottom edge. A cream veil now fades them out first. */
+.hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;right:0;bottom:0;height:min(240px,34%);
+  background:linear-gradient(180deg,
+    rgb(var(--bg-rgb)/0) 0%,rgb(var(--bg-rgb)/.02) 12%,rgb(var(--bg-rgb)/.08) 24%,rgb(var(--bg-rgb)/.2) 36%,
+    rgb(var(--bg-rgb)/.38) 48%,rgb(var(--bg-rgb)/.58) 60%,rgb(var(--bg-rgb)/.78) 72%,rgb(var(--bg-rgb)/.92) 84%,
+    rgb(var(--bg-rgb)/.99) 94%,var(--bg) 100%)}
+
+/* 2. Footer silk: the picture used to start with a straight edge behind "Simple from start to finish". It now ramps in from nothing. */
+#how ~ .foot::before{
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,rgb(0 0 0/.02) 4%,rgb(0 0 0/.07) 9%,rgb(0 0 0/.17) 15%,rgb(0 0 0/.32) 22%,
+    rgb(0 0 0/.52) 30%,rgb(0 0 0/.72) 38%,rgb(0 0 0/.88) 46%,rgb(0 0 0/.97) 54%,#000 62%);
+  mask-image:linear-gradient(180deg,transparent 0,rgb(0 0 0/.02) 4%,rgb(0 0 0/.07) 9%,rgb(0 0 0/.17) 15%,rgb(0 0 0/.32) 22%,
+    rgb(0 0 0/.52) 30%,rgb(0 0 0/.72) 38%,rgb(0 0 0/.88) 46%,rgb(0 0 0/.97) 54%,#000 62%)}
+#how.sect{background:none}   /* the mask does the fading now, so no second gradient is needed on the section */
+section:has(+ #how){background:none}
+.foot{margin-inline:0;width:auto}
+
+/* 3. Workspace card: smoother texture falloff plus a fine grain that dithers the faint wave rings away. */
+#app::before{
+  -webkit-mask-image:radial-gradient(ellipse 80% 88% at 100% 0%,#000 0%,rgb(0 0 0/.86) 12%,rgb(0 0 0/.68) 26%,rgb(0 0 0/.48) 40%,rgb(0 0 0/.3) 54%,rgb(0 0 0/.16) 68%,rgb(0 0 0/.07) 82%,rgb(0 0 0/.02) 92%,transparent 100%);
+  mask-image:radial-gradient(ellipse 80% 88% at 100% 0%,#000 0%,rgb(0 0 0/.86) 12%,rgb(0 0 0/.68) 26%,rgb(0 0 0/.48) 40%,rgb(0 0 0/.3) 54%,rgb(0 0 0/.16) 68%,rgb(0 0 0/.07) 82%,rgb(0 0 0/.02) 92%,transparent 100%)}
+#app::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:.05;mix-blend-mode:multiply;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .27 0 0 0 0 .36 0 0 0 0 .34 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* 4. Legal pages: same long ramp into the cream. */
+.legal-band::after{background:linear-gradient(180deg,rgb(var(--bg-rgb)/0) 0%,rgb(var(--bg-rgb)/.06) 20%,rgb(var(--bg-rgb)/.2) 38%,rgb(var(--bg-rgb)/.42) 54%,rgb(var(--bg-rgb)/.68) 70%,rgb(var(--bg-rgb)/.9) 86%,var(--bg) 100%)}
+
+/* ---------- Workspace background ----------
+   The workspace now wears the same artwork as the hero and footer: sage paper waves gather in the top-right corner (as they do
+   in the hero), and the footer's silk rises from the bottom. A cream veil sits over the picture so the text keeps its contrast;
+   it is lightest at the bottom where the silk can show, and strongest behind the task list. One block: delete it to undo. */
+#app{
+  background:
+    linear-gradient(180deg,
+      rgb(var(--paper-rgb)/.94) 0%,rgb(var(--paper-rgb)/.92) 30%,rgb(var(--paper-rgb)/.91) 58%,
+      rgb(var(--paper-rgb)/.90) 78%,rgb(var(--paper-rgb)/.80) 90%,rgb(var(--paper-rgb)/.52) 100%),
+    url(/gallery/footer-silk.webp) center bottom/cover no-repeat,
+    var(--paper);
+  border-color:rgb(var(--ink-rgb)/.12)}
+#app::before{opacity:.24}   /* the paper waves in the corner: stronger than before so they read as the hero's waves continuing, but light enough to keep the heading text at 4.5:1 */
+
+/* ---------- Narrow screens: the hero waves ----------
+   On phones the hero is tall, so the waves used to stretch behind the pills and end in a hard diagonal wedge at the left edge.
+   They now sit in a shorter, lower patch with a long eased fade on every side. Delete this block to undo. */
+@media (max-width:720px){
+  .hero::before{height:min(70%,760px);width:100%;background-size:auto 100%;opacity:.8;
+    -webkit-mask-image:radial-gradient(ellipse 92% 100% at 0% 100%,#000 0%,rgb(0 0 0/.8) 14%,rgb(0 0 0/.6) 28%,rgb(0 0 0/.4) 42%,rgb(0 0 0/.24) 56%,rgb(0 0 0/.12) 70%,rgb(0 0 0/.05) 84%,transparent 100%),linear-gradient(180deg,transparent 0%,rgb(0 0 0/.06) 10%,rgb(0 0 0/.2) 22%,rgb(0 0 0/.45) 36%,rgb(0 0 0/.75) 50%,#000 64%,#000 100%);
+    mask-image:radial-gradient(ellipse 92% 100% at 0% 100%,#000 0%,rgb(0 0 0/.8) 14%,rgb(0 0 0/.6) 28%,rgb(0 0 0/.4) 42%,rgb(0 0 0/.24) 56%,rgb(0 0 0/.12) 70%,rgb(0 0 0/.05) 84%,transparent 100%),linear-gradient(180deg,transparent 0%,rgb(0 0 0/.06) 10%,rgb(0 0 0/.2) 22%,rgb(0 0 0/.45) 36%,rgb(0 0 0/.75) 50%,#000 64%,#000 100%)}
+  .hero::after{height:min(300px,28%)}
+}
+
+/* ---------- Narrow screens: the footer silk ----------
+   With the three steps showing, the silk's pale upper highlight read as a soft dome behind "03 Download". On phones the silk now
+   fades in later and more slowly, so that highlight melts into the cream and only the waves themselves appear. */
+@media (max-width:720px){
+  #how ~ .foot::before{
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 22%,rgb(0 0 0/.02) 30%,rgb(0 0 0/.07) 38%,rgb(0 0 0/.17) 46%,rgb(0 0 0/.34) 54%,rgb(0 0 0/.56) 62%,rgb(0 0 0/.78) 70%,rgb(0 0 0/.93) 78%,#000 86%);
+    mask-image:linear-gradient(180deg,transparent 0,transparent 22%,rgb(0 0 0/.02) 30%,rgb(0 0 0/.07) 38%,rgb(0 0 0/.17) 46%,rgb(0 0 0/.34) 54%,rgb(0 0 0/.56) 62%,rgb(0 0 0/.78) 70%,rgb(0 0 0/.93) 78%,#000 86%)}
+}
