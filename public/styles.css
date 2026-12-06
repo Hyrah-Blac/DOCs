@@ -110,7 +110,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
    frame fades out inside the file, so no mask or blend mode is needed. */
 .quick{position:absolute;right:var(--sr);width:var(--sw);aspect-ratio:var(--quick-w)/var(--quick-h);top:calc(50% - var(--sw)*var(--quick-h)/var(--quick-w)*.5 + 14px)}
 .quick::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url(/gallery/seee.webp?v=2) center/100% 100% no-repeat}
+  background:url(/gallery/see.webp?v=2) center/100% 100% no-repeat}
 .qpill{position:absolute;z-index:1;display:inline-flex;align-items:center;gap:14px;white-space:normal;padding:14px 26px 14px 20px;border-radius:999px;
   background:rgb(255 255 255/.9);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--glass-edge);
   color:var(--ink);text-decoration:none;font-size:var(--t-body);font-weight:500;letter-spacing:.012em;line-height:1.3;
