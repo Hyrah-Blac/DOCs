@@ -24,7 +24,7 @@
   --t-micro:12px; --t-cap:13px; --t-ui:13px; --t-body:14px; --t-lede:14px;
   --t-h3:15px; --t-step:16px; --t-ct:18px; --t-done:20px; --t-card:22px; --t-h2:27px;
   --t-hero:clamp(34px,3.8vw,48px);
-  --quick-w:1672; --quick-h:941;   /* see.webp ratio: change here only if the picture changes */
+  --quick-w:1672; --quick-h:941;   /* see.webp ratio (now the craft photo, same 1672x941 canvas): change here only if the picture changes */
 
   --radius-card:18px;
   --radius-ctl:10px;
@@ -110,7 +110,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
    frame fades out inside the file, so no mask or blend mode is needed. */
 .quick{position:absolute;right:var(--sr);width:var(--sw);aspect-ratio:var(--quick-w)/var(--quick-h);top:calc(50% - var(--sw)*var(--quick-h)/var(--quick-w)*.5 + 14px)}
 .quick::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url(/gallery/see.webp) center/100% 100% no-repeat}
+  background:url(/gallery/seee.webp?v=2) center/100% 100% no-repeat}
 .qpill{position:absolute;z-index:1;display:inline-flex;align-items:center;gap:14px;white-space:normal;padding:14px 26px 14px 20px;border-radius:999px;
   background:rgb(255 255 255/.9);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--glass-edge);
   color:var(--ink);text-decoration:none;font-size:var(--t-body);font-weight:500;letter-spacing:.012em;line-height:1.3;
@@ -680,8 +680,8 @@ section:has(+ #how){background:var(--bg)}   /* the section above stays solid, so
   --tile:36px;
   --pill-bg:linear-gradient(180deg,rgb(255 253 249/.9),rgb(250 247 242/.72));
   --pill-shadow:
-    0 0 0 1px rgb(var(--ink-rgb)/.06),
-    0 1px 0 rgb(255 255 255/.9) inset,
+  0 1px 0 rgb(255 255 255/.9) inset,
+  0 0 0 1px rgb(var(--ink-rgb)/.06),
     0 2px 5px -2px rgb(var(--shadow-rgb)/.1),
     0 14px 28px -14px rgb(var(--shadow-rgb)/.28),
     0 32px 48px -32px rgb(var(--shadow-rgb)/.18);
