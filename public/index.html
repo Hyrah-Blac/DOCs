@@ -90,16 +90,17 @@
           <label class="drop" id="dSig"><input id="sig" type="file" accept="image/png,image/jpeg" class="sr">
             <span class="drop-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>Choose a signature picture</b><small>or drop it here. PNG or JPG, up to 8 MB.</small></span>
             <span class="drop-full hide"><img alt="" class="thumb"><span class="meta"><b class="fname"></b><small class="fsize"></small></span><button type="button" class="linkbtn rm">Remove</button></span></label>
-          <label class="check hide" id="rowSavedSig"><input type="checkbox" id="useSavedSig"><span><b>Use my saved signature</b><small>No picture needed: the signature saved in My library is used. A picture you add here is used instead.</small></span></label>
+          <p class="hint hide" id="rowSavedSig">Your saved signature will be used. Add a picture above to use a different one.</p>
           <label class="check"><input type="checkbox" id="clean" checked><span><b>Clean up my signature</b><small>Removes shadows and the paper background. This uses AI to find your signature, so the picture is sent to our AI provider. Check that the person receiving the document accepts a signature picture.</small></span></label>
           <div id="prev" aria-live="polite"></div></section>
         <section class="card" aria-labelledby="s4t"><h2 id="s4t" class="ct"><span class="num">4</span>Where should it go?</h2>
           <div class="three">
-            <label class="fld"><span>Page</span><select id="pg"><option value="last">Last page</option><option value="first">First page</option><option value="all">Every page</option></select></label>
-            <label class="fld"><span>Position</span><select id="pos"><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="bottom-center">Bottom centre</option><option value="middle-right">Middle right</option><option value="middle-left">Middle left</option><option value="top-right">Top right</option></select></label>
+            <label class="fld"><span>Page</span><select id="pg"><option value="auto">Find it for me</option><option value="last">Last page</option><option value="first">First page</option><option value="all">Every page</option></select></label>
+            <label class="fld"><span>Position</span><select id="pos"><option value="auto">Find it for me</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="bottom-center">Bottom centre</option><option value="middle-right">Middle right</option><option value="middle-left">Middle left</option><option value="top-right">Top right</option></select></label>
             <label class="fld"><span>Size</span><select id="sz"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select></label>
           </div>
-          <label class="fld"><span>Or a specific page number (optional)</span><input id="pgn" type="number" min="1" inputmode="numeric" placeholder="For example, 2"></label></section>
+          <label class="fld"><span>Or a specific page number (optional)</span><input id="pgn" type="number" min="1" inputmode="numeric" placeholder="For example, 2"></label>
+          <p class="hint" id="autoHint">“Find it for me” reads your PDF for the usual signing spot, such as “Signature: ____”, “Sign here” or a signature field, and tells you where it signed. Scans and photos can’t be read, so for those choose a page and position yourself.</p></section>
       </div>
 
       <div class="actions"><button id="go" class="btn lg hide" type="button">Generate document</button></div>

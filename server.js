@@ -1,7 +1,6 @@
 import express from "express";
 import multer from "multer";
 import crypto from "node:crypto";
-import { PDFDocument as PDFLib } from "pdf-lib";
 import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
@@ -17,6 +16,7 @@ import { createAi } from "./ai.js";
 import { TEMPLATES } from "./prompts.js";
 import { generateDoc, unverifiedNote } from "./generate.js";
 import { userError } from "./errors.js";
+import { signPdf, SIZE } from "./signing.js";
 
 // Paths are resolved from this file, so the app serves the same files whatever directory it is started from.
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -100,31 +100,7 @@ const FORMATS = {
   xlsx: { build: toXlsx, ext: "xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", note: "The output becomes a spreadsheet: put all tabular data in table blocks (first row = column headers) and keep numbers exact." },
 };
 
-// Signing is plain document work, no AI: stamp the signature image onto the PDF (or onto a photo of the document).
-const SIZE = { small: 0.15, medium: 0.22, large: 0.3 };
-async function signPdf(doc, sig, page, pos, size) {
-  let pdf;
-  if (doc.mimetype === "application/pdf") pdf = await PDFLib.load(doc.buffer);
-  else {
-    await assertSafeImage(doc.buffer, userError(TOO_BIG_IMAGE));
-    pdf = await PDFLib.create();
-    const img = doc.mimetype === "image/png" ? await pdf.embedPng(doc.buffer) : await pdf.embedJpg(doc.buffer);
-    const s = Math.min(595 / img.width, 842 / img.height), p = pdf.addPage([595, 842]);
-    p.drawImage(img, { x: (595 - img.width * s) / 2, y: (842 - img.height * s) / 2, width: img.width * s, height: img.height * s });
-  }
-  await assertSafeImage(sig.buffer, userError(TOO_BIG_IMAGE));
-  const mark = sig.mimetype === "image/png" ? await pdf.embedPng(sig.buffer) : await pdf.embedJpg(sig.buffer);
-  const pages = pdf.getPages();
-  if (pages.length > 100) throw userError("That document has more than 100 pages. Split it into smaller files and try again.");
-  const targets = page === "all" ? pages : page === "first" ? [pages[0]] : /^\d+$/.test(page) ? [pages[Math.min(Math.max(+page, 1), pages.length) - 1]] : [pages[pages.length - 1]];
-  for (const pg of targets) {
-    const { width, height } = pg.getSize(), w = width * (SIZE[size] || SIZE.medium), h = (w * mark.height) / mark.width, m = 40;
-    const x = pos.endsWith("left") ? m : pos.endsWith("right") ? width - w - m : (width - w) / 2;
-    const y = pos.startsWith("top") ? height - h - m : pos.startsWith("middle") ? (height - h) / 2 : m;
-    pg.drawImage(mark, { x, y, width: w, height: h });
-  }
-  return Buffer.from(await pdf.save());
-}
+// Signing is plain document work, no AI: the signature picture is stamped onto the PDF (or a photo of the document) by signing.js.
 
 // Messy signature photo -> clean transparent PNG. AI only LOCATES the signature; pixels are cleaned
 // with image processing, so the signature itself is never redrawn or altered.
@@ -340,19 +316,20 @@ app.post("/api/sign", limit("sign", { windowMs: 60_000, max: 20 }), perIp("sign-
   if (!docs.length || !sig) return res.status(400).json({ error: "Please add your documents (PDF, PNG or JPG, up to 10 files) and your signature (PNG or JPG), each up to 8 MB." });
   if (heldBytes() + bytesOf(req) > MAX_BUFFERED_BYTES) return res.status(503).json({ error: BUSY });
   // Options are checked against fixed lists, so anything unexpected falls back to the default instead of reaching the PDF code.
-  const rawPage = String(req.body.page || "last"), rawPos = String(req.body.position || ""), rawSize = String(req.body.size || "");
-  const page = /^(first|last|all|\d{1,4})$/.test(rawPage) ? rawPage : "last";
-  const position = POSITIONS.has(rawPos) ? rawPos : "bottom-right";
+  const rawPage = String(req.body.page || "auto"), rawPos = String(req.body.position || "auto"), rawSize = String(req.body.size || "");
+  const page = /^(auto|first|last|all|\d{1,4})$/.test(rawPage) ? rawPage : "auto";
+  const position = rawPos === "auto" || POSITIONS.has(rawPos) ? rawPos : "auto"; // "auto" looks for where the document is normally signed
   const size = own(SIZE, rawSize) ? rawSize : "medium";
   const signed = [];
   for (const [i, d] of docs.entries()) {
-    try { signed.push({ name: `${String(i + 1).padStart(2, "0")}-signed-${baseName(d.originalname)}.pdf`, buf: await signPdf(d, sig, page, position, size) }); }
+    try { const r = await signPdf(d, sig, page, position, size); signed.push({ name: `${String(i + 1).padStart(2, "0")}-signed-${baseName(d.originalname)}.pdf`, buf: r.buf, note: r.note }); }
     catch (e) { return res.status(400).json({ error: e?.friendly ? e.message : docs.length > 1 ? `We couldn’t read document ${i + 1} (${baseName(d.originalname)}). Make sure it isn’t password-protected, then try again.` : "We couldn’t read that file. Make sure the PDF isn’t password-protected." }); }
   }
   const many = signed.length > 1, id = crypto.randomUUID(), title = many ? "Signed documents" : "Signed document";
   audit(req, "signature.sign", { page, position, files: signed.length });
+  const note = signed.map((s, i) => (many && s.note ? `Document ${i + 1}: ` : "") + s.note).filter(Boolean).join(" "); // where each signature went, in plain words
   const out = { buffer: many ? zip(signed) : signed[0].buf, mime: many ? "application/zip" : "application/pdf", ext: many ? "zip" : "pdf", title, count: signed.length };
-  jobs.set(id, { status: "done", created: Date.now(), owner: req.who, ...out });
+  jobs.set(id, { status: "done", created: Date.now(), owner: req.who, ...out, note });
   keepOutput(req.uid, { ...out, kind: "sign" }).catch(e => log("error", "keeping signed output failed", { error: String(e.message) }));
   record({ clerkId: req.uid, kind: "sign", status: "done", title });
   res.json({ id });

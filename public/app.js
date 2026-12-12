@@ -263,7 +263,7 @@ document.addEventListener("paste", e => {
   if (!$("#imgForm").classList.contains("hide")) picBox.add(fs); else if (!$("#signForm").classList.contains("hide")) docBox.add(fs);
 });
 setupDrop($("#dSig"), $("#sig"), ["image/png", "image/jpeg"], f => {
-  state.sig = f; state.sigCleaned = false; $("#prev").innerHTML = ""; tick(); saveDraft();
+  state.sig = f; state.sigCleaned = false; $("#prev").innerHTML = ""; tick(); saveDraft(); syncSavedUI();
   if (f && $("#clean").checked && signedIn) cleanSignature(f); // cleaning uses the server, so it waits for sign-in; Generate does it otherwise
 });
 
@@ -281,7 +281,7 @@ async function cleanSignature(original) {
   } catch (err) {
     state.sig = null; state.sigCleaned = false;
     show((err.message || "We couldn’t read that picture.") + " Try a clearer photo, or untick “Clean up my signature” to use it as it is.", true);
-  } finally { state.cleaning = false; tick(); }
+  } finally { state.cleaning = false; tick(); syncSavedUI(); }
 }
 $("#clean").addEventListener("change", () => {
   $("#prev").innerHTML = "";
@@ -302,7 +302,7 @@ $("#go").addEventListener("click", async () => {
   const fd = new FormData(); let url;
   if (state.task === "sign") {
     if (state.cleaning) return show("Still cleaning your signature. One moment…");
-    const useSaved = signedIn && $("#useSavedSig").checked && !$("#rowSavedSig").classList.contains("hide");
+    const useSaved = signedIn && !!(saved.profile && saved.profile.hasSignature) && !state.sig; // a saved signature is used unless a picture was added
     if (!state.docs.length || (!state.sig && !useSaved)) return show(useSaved ? "Add at least one document first." : "Add at least one document and your signature picture first.", true);
     if (state.sig && $("#clean").checked && !state.sigCleaned) { // clean the signature now that the user is signed in
       await cleanSignature(state.sig);
@@ -1007,10 +1007,9 @@ let profSigFile = null; // a new signature picture chosen but not saved yet
 function syncSavedUI() {
   const p = saved.profile, hasDetails = !!(p && (p.name || p.address || p.phone || p.email)), hasSig = !!(p && p.hasSignature);
   $("#rowDetails").classList.toggle("hide", !(signedIn && hasDetails));
-  $("#rowSavedSig").classList.toggle("hide", !(signedIn && hasSig));
+  $("#rowSavedSig").classList.toggle("hide", !(signedIn && hasSig && !state.sig));
   $("#recipeSave").classList.toggle("hide", !signedIn);
   if (!(signedIn && hasDetails)) $("#useDetails").checked = false;
-  if (!(signedIn && hasSig)) $("#useSavedSig").checked = false;
 }
 async function loadProfile() {
   if (!signedIn) return;

@@ -382,6 +382,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .recipe-save input{width:100%;max-width:320px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-ctl);background:transparent;color:var(--ink);font:inherit;font-size:var(--t-body)}
 .recipe-save input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .recipe-save .hint{flex:1 1 100%}
+#rowSavedSig{margin:12px 0 0}
+#autoHint{margin:14px 0 0}
 .prof .fld input{width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-ctl);background:transparent;color:var(--ink);font:inherit;font-size:var(--t-body)}
 .prof .fld input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
