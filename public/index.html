@@ -76,6 +76,8 @@
         </section>
         <section class="card" aria-labelledby="notesT"><h2 id="notesT" class="ct"><span class="num">4</span>Anything else? (optional)</h2>
           <textarea id="notes" maxlength="6000" aria-labelledby="notesT"></textarea>
+          <label class="check hide" id="rowDetails"><input type="checkbox" id="useDetails"><span><b>Add my saved details</b><small>Adds your name, address, phone and email from My library, only where the document needs them.</small></span></label>
+          <div class="recipe-save hide" id="recipeSave"><label class="fld"><span>Save this setup as a recipe (optional)</span><input type="text" id="recipeName" maxlength="80" autocomplete="off" placeholder="For example, Monthly receipts"></label><button type="button" class="btn outline sm" id="recipeBtn">Save recipe</button><span class="hint" id="recipeMsg" aria-live="polite"></span></div>
           </section>
       </div>
 
@@ -88,6 +90,7 @@
           <label class="drop" id="dSig"><input id="sig" type="file" accept="image/png,image/jpeg" class="sr">
             <span class="drop-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>Choose a signature picture</b><small>or drop it here. PNG or JPG, up to 8 MB.</small></span>
             <span class="drop-full hide"><img alt="" class="thumb"><span class="meta"><b class="fname"></b><small class="fsize"></small></span><button type="button" class="linkbtn rm">Remove</button></span></label>
+          <label class="check hide" id="rowSavedSig"><input type="checkbox" id="useSavedSig"><span><b>Use my saved signature</b><small>No picture needed: the signature saved in My library is used. A picture you add here is used instead.</small></span></label>
           <label class="check"><input type="checkbox" id="clean" checked><span><b>Clean up my signature</b><small>Removes shadows and the paper background. This uses AI to find your signature, so the picture is sent to our AI provider. Check that the person receiving the document accepts a signature picture.</small></span></label>
           <div id="prev" aria-live="polite"></div></section>
         <section class="card" aria-labelledby="s4t"><h2 id="s4t" class="ct"><span class="num">4</span>Where should it go?</h2>
@@ -112,9 +115,30 @@
     <ul class="lib" id="libList"></ul>
     <p class="hint" id="libEmpty" aria-live="polite"></p>
   </div>
+  <div class="card" aria-labelledby="profT">
+    <h2 id="profT" class="ct">Saved details</h2>
+    <p class="hint">Optional. Used only when you tick “Add my saved details” or “Use my saved signature”. Kept until you remove them.</p>
+    <div class="prof">
+      <label class="fld"><span>Name</span><input type="text" id="profName" maxlength="120" autocomplete="name"></label>
+      <label class="fld"><span>Address</span><input type="text" id="profAddress" maxlength="300" autocomplete="street-address"></label>
+      <label class="fld"><span>Phone</span><input type="tel" id="profPhone" maxlength="40" autocomplete="tel"></label>
+      <label class="fld"><span>Email</span><input type="email" id="profEmail" maxlength="120" autocomplete="email"></label>
+      <div class="sigrow">
+        <div><b>Saved signature</b> <span class="hint" id="profSigState">None saved yet.</span><img id="profSigImg" class="sigprev hide" alt="Your saved signature"></div>
+        <div class="sigbtns"><button type="button" class="btn outline sm" id="profSigPick">Choose picture</button><input id="profSig" type="file" accept="image/png,image/jpeg" class="sr" tabindex="-1" aria-hidden="true"><button type="button" class="btn outline sm hide" id="profSigDel">Remove signature</button></div>
+      </div>
+      <div class="actions"><button type="button" class="btn" id="profSave">Save details</button><span class="hint" id="profMsg" aria-live="polite"></span></div>
+    </div>
+  </div>
+  <div class="card" aria-labelledby="recT">
+    <h2 id="recT" class="ct">Saved recipes</h2>
+    <p class="hint">A task, file type and instructions you can use again. Your files are never saved. To make one, set up a file under “Make a file” and choose “Save recipe”.</p>
+    <ul class="lib" id="recipeList"></ul>
+    <p class="hint" id="recipeEmpty" aria-live="polite"></p>
+  </div>
   <div class="card">
     <h2 class="ct">Delete my data</h2>
-    <p class="hint">Removes your library and request history. This can’t be undone.</p>
+    <p class="hint">Removes your library, request history, saved details, saved signature and saved recipes. This can’t be undone.</p>
     <div class="actions"><button type="button" class="btn outline" id="delAll">Delete all my data</button><span class="hint" id="delMsg" aria-live="polite"></span></div>
   </div></section>
 

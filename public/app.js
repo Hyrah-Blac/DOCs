@@ -9,6 +9,7 @@ $("#yr").textContent = new Date().getFullYear();
 const state = { restored: false, restoring: false, uploading: false, task: null, files: [], docs: [], sig: null, sigCleaned: false, cleaning: false, busy: false, pendingGenerate: false };
 let signedIn = false; // set from Clerk once it loads
 let signingOut = false; // true while Sign out runs, so the auth listener doesn’t reload mid-way
+const saved = { profile: null, sigUrl: null }; // the signed-in user's saved details (from /api/profile) and the address of the signature preview
 
 // ---------- icons (static strings written here, never user input) ----------
 const ICONS = {
@@ -301,13 +302,14 @@ $("#go").addEventListener("click", async () => {
   const fd = new FormData(); let url;
   if (state.task === "sign") {
     if (state.cleaning) return show("Still cleaning your signature. One moment…");
-    if (!state.docs.length || !state.sig) return show("Add at least one document and your signature picture first.", true);
-    if ($("#clean").checked && !state.sigCleaned) { // clean the signature now that the user is signed in
+    const useSaved = signedIn && $("#useSavedSig").checked && !$("#rowSavedSig").classList.contains("hide");
+    if (!state.docs.length || (!state.sig && !useSaved)) return show(useSaved ? "Add at least one document first." : "Add at least one document and your signature picture first.", true);
+    if (state.sig && $("#clean").checked && !state.sigCleaned) { // clean the signature now that the user is signed in
       await cleanSignature(state.sig);
       if (!state.sigCleaned) return;
     }
     state.docs.forEach(d => fd.append("doc", d));
-    fd.append("sig", state.sig);
+    if (state.sig) fd.append("sig", state.sig); else fd.append("useSavedSignature", "1");
     fd.append("page", $("#pgn").value || $("#pg").value); fd.append("position", $("#pos").value); fd.append("size", $("#sz").value);
     url = "/api/sign";
   } else {
@@ -318,6 +320,7 @@ $("#go").addEventListener("click", async () => {
     show(state.files.some(isImage) ? "Preparing your photos…" : "Preparing your files…");
     (await picBox.prepared()).forEach(f => fd.append("image", f));
     fd.append("template", state.task); fd.append("format", fmtValue()); fd.append("notes", $("#notes").value);
+    if (signedIn && $("#useDetails").checked && !$("#rowDetails").classList.contains("hide")) fd.append("useProfile", "1");
     url = "/api/jobs";
   }
   setBusy(true); show("Working on it…");
@@ -392,7 +395,8 @@ async function openPreview(id, j, opener) {
   const mark = () => { dirty = true; save.disabled = false; save.textContent = "Save changes"; hint.textContent = HINT; };
   const edit = (el, oneLine = true) => {
     el.contentEditable = "plaintext-only"; if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
-    el.classList.add("pv-ed"); el.dir = "auto"; el.spellcheck = true; // dir=auto: Arabic and Hebrew text is shown right-to-left el.addEventListener("input", mark);
+    el.classList.add("pv-ed"); el.dir = "auto"; el.spellcheck = true; // dir=auto: Arabic and Hebrew text is shown right-to-left
+    el.addEventListener("input", mark);
     if (oneLine) el.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
     return el;
   };
@@ -693,6 +697,7 @@ function applyAuthUI() {
   if (signedIn) $("#auth").classList.add("hide");
   document.querySelectorAll(".views").forEach(v => v.classList.toggle("hide", !signedIn));
   if (!signedIn) showView("viewMake");
+  syncSavedUI();
 }
 function mountAuth(mode) {
   const box = $("#auth-box");
@@ -712,7 +717,7 @@ function showAuth(mode, why) {
 }
 async function onSignedIn() {
   signedIn = true;
-  applyAuthUI(); mountAccount(); loadHistory();
+  applyAuthUI(); mountAccount(); loadHistory(); loadProfile(); loadRecipes();
   if (state.pendingGenerate) { // the user pressed Generate before signing in: carry on with their choices
     state.pendingGenerate = false; clearPending();
     show("Signed in. Making your file…");
@@ -928,7 +933,7 @@ const VIEW_IDS = ["viewMake", "viewLibrary"];
 function showView(id) {
   for (const v of VIEW_IDS) $("#" + v).classList.toggle("hide", v !== id);
   document.querySelectorAll(".view").forEach(b => { const on = b.dataset.view === id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-  if (id === "viewLibrary") loadLibrary();
+  if (id === "viewLibrary") { loadLibrary(); loadRecipes(); if (signedIn && !saved.profile) loadProfile(); }
 }
 document.querySelectorAll(".view").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
 
@@ -985,12 +990,138 @@ async function libDelete(it) {
 
 // Delete everything
 $("#delAll").addEventListener("click", async () => {
-  if (!(await askConfirm({ title: "Delete all your data?", body: "Your library and request history will be permanently removed. This can’t be undone.", confirm: "Delete everything", cancel: "Keep my data" }))) return;
+  if (!(await askConfirm({ title: "Delete all your data?", body: "Your library, request history, saved details, saved signature and saved recipes will be permanently removed. This can’t be undone.", confirm: "Delete everything", cancel: "Keep my data" }))) return;
   const r = await api("/api/me/data", { method: "DELETE" });
   if (!r.ok) return say($("#delMsg"), "Your data couldn’t be deleted. Please try again.", true);
   say($("#delMsg"), "All your data has been deleted.", false);
-  loadLibrary(); loadHistory();
+  profSigFile = null; loadLibrary(); loadHistory(); loadProfile(); loadRecipes();
 });
+
+// ---------- saved details, saved signature and recipes (signed-in users; stored by /api/profile and /api/recipes) ----------
+const NO_PROFILE = "Your saved details couldn’t load. Please try again in a few minutes.";
+const profField = k => $("#prof" + k[0].toUpperCase() + k.slice(1));
+const PROFILE_FIELDS = ["name", "address", "phone", "email"];
+let profSigFile = null; // a new signature picture chosen but not saved yet
+
+// Shows the saved-data controls on the "Make a file" page only when there is something to use.
+function syncSavedUI() {
+  const p = saved.profile, hasDetails = !!(p && (p.name || p.address || p.phone || p.email)), hasSig = !!(p && p.hasSignature);
+  $("#rowDetails").classList.toggle("hide", !(signedIn && hasDetails));
+  $("#rowSavedSig").classList.toggle("hide", !(signedIn && hasSig));
+  $("#recipeSave").classList.toggle("hide", !signedIn);
+  if (!(signedIn && hasDetails)) $("#useDetails").checked = false;
+  if (!(signedIn && hasSig)) $("#useSavedSig").checked = false;
+}
+async function loadProfile() {
+  if (!signedIn) return;
+  const msg = $("#profMsg");
+  try {
+    const r = await api("/api/profile"), j = await r.json().catch(() => ({}));
+    if (!r.ok) { saved.profile = null; say(msg, j.error || NO_PROFILE, true); syncSavedUI(); return; }
+    const p = j.profile || { name: "", address: "", phone: "", email: "", hasSignature: false };
+    saved.profile = p;
+    for (const k of PROFILE_FIELDS) profField(k).value = p[k] || "";
+    say(msg, "", false);
+    await showSavedSig(!!p.hasSignature);
+  } catch { saved.profile = null; say(msg, NO_PROFILE, true); }
+  syncSavedUI();
+}
+async function showSavedSig(has) {
+  const img = $("#profSigImg"), st = $("#profSigState");
+  if (saved.sigUrl) { URL.revokeObjectURL(saved.sigUrl); saved.sigUrl = null; }
+  img.classList.add("hide"); $("#profSigDel").classList.toggle("hide", !has);
+  st.textContent = has ? "Saved." : "None saved yet.";
+  if (!has) return;
+  try {
+    const r = await api("/api/profile/signature"); if (!r.ok) return;
+    saved.sigUrl = URL.createObjectURL(await r.blob()); img.src = saved.sigUrl; img.classList.remove("hide");
+  } catch { /* the preview is only a convenience: the signature itself is still saved */ }
+}
+$("#profSigPick").addEventListener("click", () => $("#profSig").click());
+$("#profSig").addEventListener("change", () => {
+  const f = $("#profSig").files[0], msg = $("#profMsg"); $("#profSig").value = "";
+  if (!f) return;
+  if (!["image/png", "image/jpeg"].includes(f.type)) return say(msg, "Use a PNG or JPG picture for your signature.", true);
+  if (f.size > MAX_BYTES) return say(msg, "That picture is " + prettySize(f.size) + ". Use one under 8 MB.", true);
+  profSigFile = f; $("#profSigState").textContent = "Ready to save: " + f.name;
+  say(msg, "Press “Save details” to keep it.", false);
+});
+$("#profSave").addEventListener("click", async () => {
+  const msg = $("#profMsg"), btn = $("#profSave"); btn.disabled = true; say(msg, "Saving…", false);
+  try {
+    const fd = new FormData();
+    for (const k of PROFILE_FIELDS) fd.append(k, profField(k).value);
+    if (profSigFile) fd.append("sig", profSigFile);
+    const r = await api("/api/profile", { method: "PUT", body: fd }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Your details couldn’t be saved. Please try again.");
+    profSigFile = null; await loadProfile(); say(msg, "Saved.", false);
+  } catch (e) { say(msg, e.message || "Your details couldn’t be saved. Please try again.", true); }
+  finally { btn.disabled = false; }
+});
+$("#profSigDel").addEventListener("click", async () => {
+  if (!(await askConfirm({ title: "Remove your saved signature?", body: "It will be deleted from your account. You can add a new one at any time.", confirm: "Remove signature", cancel: "Keep it" }))) return;
+  const r = await api("/api/profile/signature", { method: "DELETE" });
+  if (!r.ok) return say($("#profMsg"), "Your signature couldn’t be removed. Please try again.", true);
+  profSigFile = null; await loadProfile(); say($("#profMsg"), "Signature removed.", false);
+});
+
+// Recipes: a saved task, file type and instructions (never files).
+async function loadRecipes() {
+  if (!signedIn) return;
+  const list = $("#recipeList"), msg = $("#recipeEmpty");
+  const fail = text => { list.replaceChildren(); say(msg, text, true); msg.classList.remove("hide"); };
+  try {
+    const r = await api("/api/recipes"), j = await r.json().catch(() => ({}));
+    if (!r.ok) return fail(j.error || "Your recipes couldn’t load. Please try again.");
+    list.replaceChildren(...j.items.map(recipeItem));
+    say(msg, j.items.length ? "" : "No recipes yet.", false);
+    msg.classList.toggle("hide", j.items.length > 0);
+  } catch { fail("Your recipes couldn’t load. Please try again."); }
+}
+function recipeItem(rc) {
+  const li = document.createElement("li");
+  const meta = document.createElement("span"); meta.className = "meta";
+  const b = document.createElement("b"); b.textContent = rc.name || "Recipe";
+  const s = document.createElement("small"); s.textContent = (LABEL[rc.template] || rc.template) + ", " + (FORMAT_NAME[rc.format] || rc.format);
+  meta.append(b, s);
+  const acts = document.createElement("span"); acts.className = "fctl";
+  const use = document.createElement("button"); use.type = "button"; use.className = "btn outline sm"; use.textContent = "Use";
+  use.addEventListener("click", () => useRecipe(rc));
+  const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "Delete";
+  del.addEventListener("click", () => deleteRecipe(rc));
+  acts.append(use, del); li.append(meta, acts); return li;
+}
+function useRecipe(rc) {
+  const radio = document.querySelector(`input[name=t][value="${CSS.escape(String(rc.template))}"]`);
+  if (!radio) { const m = $("#recipeEmpty"); say(m, "That recipe’s task isn’t available any more.", true); m.classList.remove("hide"); return; }
+  showView("viewMake");
+  radio.checked = true; radio.dispatchEvent(new Event("change")); // the same path as choosing the task by hand
+  const f = document.querySelector(`input[name=f][value="${CSS.escape(String(rc.format))}"]`);
+  if (f) { f.checked = true; f.dispatchEvent(new Event("change")); }
+  const n = $("#notes"); n.value = rc.notes || ""; n.dispatchEvent(new Event("input"));
+  tick(); saveDraft();
+}
+async function deleteRecipe(rc) {
+  if (!(await askConfirm({ title: "Delete this recipe?", body: "“" + (rc.name || "This recipe") + "” will be removed for good.", confirm: "Delete recipe", cancel: "Keep it" }))) return;
+  const r = await api("/api/recipes/" + encodeURIComponent(rc.id), { method: "DELETE" });
+  if (!r.ok) { const m = $("#recipeEmpty"); say(m, "That recipe couldn’t be deleted. Please try again.", true); m.classList.remove("hide"); }
+  loadRecipes();
+}
+async function saveRecipe() {
+  const msg = $("#recipeMsg"), btn = $("#recipeBtn"), name = $("#recipeName").value.trim();
+  if (!state.task || state.task === "sign") return say(msg, "Choose a task first.", true);
+  if (!name) return say(msg, "Give your recipe a name.", true);
+  btn.disabled = true; say(msg, "Saving…", false);
+  try {
+    const r = await api("/api/recipes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, template: state.task, format: fmtValue(), notes: $("#notes").value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Your recipe couldn’t be saved. Please try again.");
+    $("#recipeName").value = ""; say(msg, "Recipe saved. Find it in My library.", false); loadRecipes();
+  } catch (e) { say(msg, e.message || "Your recipe couldn’t be saved. Please try again.", true); }
+  finally { btn.disabled = false; }
+}
+$("#recipeBtn").addEventListener("click", saveRecipe);
+$("#recipeName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveRecipe(); } });
 
 // Gentle scroll reveal for the "How it works" steps. Progressive: without IntersectionObserver, or with reduced motion, nothing is hidden.
 (() => {

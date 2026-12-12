@@ -16,7 +16,7 @@ import { extractText, isTextual, MAX_TEXT_CHARS } from "./extract.js";
 import { createAi } from "./ai.js";
 import { TEMPLATES } from "./prompts.js";
 import { generateDoc, unverifiedNote } from "./generate.js";
-import { userError, serviceError } from "./errors.js";
+import { userError } from "./errors.js";
 
 // Paths are resolved from this file, so the app serves the same files whatever directory it is started from.
 const here = fileURLToPath(new URL(".", import.meta.url));
