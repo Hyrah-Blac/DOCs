@@ -120,7 +120,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;color:var(--ink);font:500 
    frame fades out inside the file, so no mask or blend mode is needed. */
 .quick{position:absolute;right:var(--sr);width:var(--sw);aspect-ratio:var(--quick-w)/var(--quick-h);top:calc(50% - var(--sw)*var(--quick-h)/var(--quick-w)*.5 + 14px)}
 .quick::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url(/gallery/see.webp?v=3) center/100% 100% no-repeat}
+  background:url(/gallery/see.webp?v=4) center/100% 100% no-repeat}
 /* The flowing-paper artwork is wide (2.57:1), so on desktop its layer runs a little past the pill box on the left and top.
    It keeps the canvas ratio, so nothing is stretched; the pills stay exactly where they were. */
 @media (min-width:921px){
@@ -843,3 +843,5 @@ section:has(+ #how){background:none}
     -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 22%,rgb(0 0 0/.02) 30%,rgb(0 0 0/.07) 38%,rgb(0 0 0/.17) 46%,rgb(0 0 0/.34) 54%,rgb(0 0 0/.56) 62%,rgb(0 0 0/.78) 70%,rgb(0 0 0/.93) 78%,#000 86%);
     mask-image:linear-gradient(180deg,transparent 0,transparent 22%,rgb(0 0 0/.02) 30%,rgb(0 0 0/.07) 38%,rgb(0 0 0/.17) 46%,rgb(0 0 0/.34) 54%,rgb(0 0 0/.56) 62%,rgb(0 0 0/.78) 70%,rgb(0 0 0/.93) 78%,#000 86%)}
 }
+/* Hero pills sit a little lower on desktop, further below the artwork */
+@media (min-width:921px){.quick{--cl-bottom:-6%}}

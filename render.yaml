@@ -7,7 +7,7 @@ services:
     region: oregon
     buildCommand: npm ci
     startCommand: npm start
-    healthCheckPath: /robots.txt
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: "22"
@@ -23,7 +23,17 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        sync: false   # optional, defaults to gemini-2.5-flash
+        sync: false   # optional, defaults to gemini-2.5-flash. Google now lists the 2.5 models as legacy and recommends gemini-3.8-flash for new work: try it here (and keep 2.5 as the fallback) after running `npm run eval` with your key
+      - key: GEMINI_TEMPERATURE
+        sync: false   # optional: auto (default) sends each task's own temperature to Gemini 2.x and leaves Gemini 3 and later at their default of 1.0, as Google recommends. task = always send it, off = never send it (use off if an alias such as gemini-flash-latest points at Gemini 3 or later)
+      - key: AI_STRUCTURED_OUTPUT
+        sync: false   # optional: auto (default) asks the API to enforce the answer's structure and falls back by itself if a request shape is refused; off = never
+      - key: AI_SYSTEM_INSTRUCTION
+        sync: false   # optional: on (default) sends the rules as a system instruction; off puts them at the start of the user turn instead
+      - key: GEMINI_TIMEOUT_SECONDS
+        sync: false   # optional, defaults to 180: how long one AI request may take (thinking models can be slow on long scans)
+      - key: APP_TIMEZONE
+        sync: false   # optional, defaults to Africa/Nairobi: the timezone used for today's date, which the AI is given so letters carry the right date
       - key: GEMINI_FALLBACK_MODEL
         sync: false   # optional: tried automatically if the main model is retired or keeps failing
       - key: VERIFY_PASS

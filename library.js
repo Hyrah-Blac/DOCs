@@ -9,6 +9,14 @@ import { clearHistory } from "./db.js";
 const DAY = 86400e3, KEEP_DAYS = 90, MAX_RECIPES = 20;
 const NO_DB = "Your library needs the database, which isn’t connected right now. Please try again in a few minutes.";
 export const ready = () => mongoose.connection.readyState === 1;
+
+// Indexes for the queries that run on every visit (a user's library) and for the hourly expiry sweep. Safe to run again on every start.
+export async function ensureIndexes() {
+  const db = mongoose.connection.db;
+  await db.collection("outputs.files").createIndex({ "metadata.clerkId": 1, uploadDate: -1 });
+  await db.collection("outputs.files").createIndex({ "metadata.expiresAt": 1 });
+  await db.collection("signatures.files").createIndex({ "metadata.clerkId": 1 });
+}
 const bucket = name => new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: name });
 const oid = id => (mongoose.isValidObjectId(id) ? new mongoose.mongo.ObjectId(String(id)) : null);
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -22,7 +30,7 @@ const Recipe = mongoose.models.Recipe || mongoose.model("Recipe", new mongoose.S
   clerkId: { type: String, required: true, index: true },
   name: String, template: String, format: String, notes: String,
   createdAt: { type: Date, default: Date.now },
-}));
+}).index({ clerkId: 1, createdAt: -1 }));
 
 // Errors in async routes must reach the client as a 500, not crash the process.
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => {

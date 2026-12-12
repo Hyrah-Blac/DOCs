@@ -101,6 +101,13 @@ export function dailyOk(max, uid, userMax = 30, pool = "main") {
   if (p.used >= max || n >= userMax) return false;
   p.used++; p.per.set(uid, n + 1); return true;
 }
+// Gives back one allowance taken by dailyOk. Used when a job fails on our side: the customer got no file, so the try is not theirs to lose.
+export function dailyRefund(uid, pool = "main") {
+  const p = pools.get(pool);
+  const n = p && p.day === today() ? p.per.get(uid) || 0 : 0;
+  if (n <= 0) return; // nothing was spent by this user today, so nothing is given back
+  p.used--; p.per.set(uid, n - 1);
+}
 // Same check without spending anything, used to turn visitors away before their upload is read.
 export function dailyLeft(max, uid, userMax = 30, pool = "main") {
   const p = pools.get(pool);
@@ -233,6 +240,10 @@ export const checkFiles = allowed => async (req, res, next) => {
     next(e);
   }
 };
+
+// A failed job is refunded only when the fault was ours: our service, or an unexpected internal error.
+// Content the AI refuses or a file that is too long is the customer's side of the work, so the try is used up.
+export const refundable = e => !e?.friendly || e.serviceFault === true;
 
 export const log = (level, msg, meta = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), level, msg, ...meta }));
 if (!TRUST_PROXY) log("warn", "TRUST_PROXY is off: rate limits use the connection address. Set TRUST_PROXY=true only behind a proxy that overwrites X-Forwarded-For.");

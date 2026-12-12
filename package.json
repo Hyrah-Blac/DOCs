@@ -8,7 +8,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --env-file=.env server.js"
+    "dev": "node --env-file=.env server.js",
+    "test": "node --test",
+    "eval": "node --env-file=.env scripts/eval.js"
   },
   "dependencies": {
     "@clerk/express": "^2.1.99",

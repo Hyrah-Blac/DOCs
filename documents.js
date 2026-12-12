@@ -2,6 +2,7 @@
 // Fonts: Figtree and Fraunces (SIL Open Font License) are embedded in PDFs. Word files use Calibri/Cambria,
 // which every Word install has, so nothing depends on fonts being embedded.
 import PDFDocument from "pdfkit";
+import ExcelJS from "exceljs";
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, LevelFormat, AlignmentType,
   Footer, PageNumber, BorderStyle, ShadingType, HeadingLevel, TableLayoutType, TabStopType } from "docx";
 import { fileURLToPath } from "node:url";
@@ -177,4 +178,46 @@ export function toPdf(d, themeName = "modern", opts = {}) {
     }
     pdf.end();
   });
+}
+
+// ---------------- Excel ----------------
+// ---- Excel: each table becomes a sheet; other text goes to a Notes sheet ----
+// Numbers become real numbers only when Excel can store every digit exactly (up to 15) and the text is a plain number.
+// Long identifiers stay text, so nothing is rounded; decimals keep the places they were written with (1200.50 stays 1,200.50).
+const cell = c => {
+  const s = String(c ?? "").trim();
+  if (!/^-?\d+(\.\d+)?$/.test(s) || /^-?0\d/.test(s)) return s;
+  if (s.replace(/\D/g, "").replace(/^0+/, "").length > 15) return s;
+  return Number(s);
+};
+const decimalPlaces = s => (s.split(".")[1] || "").length;
+export async function toXlsx(d, themeName = "modern") {
+  const t = THEMES[themeName] || THEMES.modern, wb = new ExcelJS.Workbook(); let n = 0; const notes = [];
+  if (d.title) notes.push(String(d.title));
+  for (const b of blocks(d)) {
+    if (b.type === "table" && b.rows?.length) {
+      const ws = wb.addWorksheet("Table " + ++n, { views: [{ state: "frozen", ySplit: 1 }] });
+      b.rows.forEach(r => {
+        const row = ws.addRow(r.map(cell));
+        r.forEach((v, i) => { const c = row.getCell(i + 1), s = String(v ?? "").trim(); if (typeof c.value === "number" && s.includes(".")) c.numFmt = "0." + "0".repeat(decimalPlaces(s)); });
+      });
+      ws.eachRow(row => row.eachCell(c => {
+        c.font = { name: "Calibri", size: 11, bold: row.number === 1, color: { argb: "FF" + (row.number === 1 ? "FFFFFF" : t.ink) } };
+        c.alignment = { vertical: "middle", wrapText: true, horizontal: typeof c.value === "number" ? "right" : "left" };
+        c.border = { bottom: { style: "thin", color: { argb: "FFD5DBE0" } } };
+        if (row.number === 1) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + t.accent } };
+        else if (row.number % 2 === 0) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + t.soft } };
+      }));
+      ws.getRow(1).height = 24;
+      ws.columns.forEach(col => { let m = 10; col.eachCell(c => { m = Math.max(m, String(c.value ?? "").length + 3); }); col.width = Math.min(m, 60); });
+    } else if (b.type === "entry") notes.push([b.title, b.subtitle, b.dates].filter(Boolean).join(" | "));
+    else if (b.type === "bullets") notes.push(...(b.items || []).map(String));
+    else if (b.text) notes.push(String(b.text));
+  }
+  if (!n || notes.length > 1) {
+    const ws = wb.addWorksheet("Notes");
+    notes.forEach((x, i) => { const r = ws.addRow([x]); r.font = { name: "Calibri", size: i === 0 && d.title ? 14 : 11, bold: i === 0 && !!d.title, color: { argb: "FF" + (i === 0 && d.title ? t.accent : t.ink) } }; r.alignment = { wrapText: true, vertical: "top" }; });
+    ws.getColumn(1).width = 90;
+  }
+  return Buffer.from(await wb.xlsx.writeBuffer());
 }

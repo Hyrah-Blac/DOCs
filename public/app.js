@@ -39,6 +39,10 @@ const TASKS = [
   ]],
 ];
 const HINT = {
+  summary: "Who will read it, and what matters most to them? For example: for my manager, focus on costs and deadlines",
+  report: "Who is the report for, and what should it focus on?",
+  letter: "Who is it to, and what should it say or ask for? Add your details, and any dates or amounts it should mention.",
+  marketing: "Who are your customers, what tone do you want, and how can people buy or get in touch?",
   translate: "Which language? For example: English",
   cv: "Applying for a specific job? Paste the job description here, and add any details missing from your files",
   advice: "Tell us about your business and what you need help with",
@@ -558,10 +562,10 @@ async function loadHistory() {
   const { items } = await r.json(), ul = $("#hist"); ul.innerHTML = "";
   $("#histBox").classList.toggle("hide", !items.length);
   for (const i of items) {
-    const li = document.createElement("li"); if (i.status === "error") li.className = "bad";
+    const li = document.createElement("li"); if (i.status === "error" || i.status === "interrupted") li.className = "bad";
     const what = i.kind === "sign" ? "Signed document" : LABEL[i.template] || "Request";
     const fmt = i.kind === "sign" ? "" : " (" + ({ docx: "Word", xlsx: "Excel" }[i.format] || "PDF") + ")";
-    li.textContent = what + fmt + ", " + new Date(i.createdAt).toLocaleDateString() + (i.status === "error" ? ", failed" : "");
+    li.textContent = what + fmt + ", " + new Date(i.createdAt).toLocaleDateString() + (i.status === "error" ? ", failed" : i.status === "interrupted" ? ", interrupted" : "");
     ul.append(li);
   }
 }
